@@ -4,6 +4,7 @@ commands:
   test: npm test
   lint: npm run lint
 review:
+  max_fix_rounds: 2
   path_instructions:
     - path: "**"
       instructions: |
