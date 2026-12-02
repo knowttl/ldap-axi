@@ -39,6 +39,7 @@
     "prebuild:native:windows": "node scripts/build-native-prebuild.ts win32-x64",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && npm run prepare-package-test && node --test --test-timeout=300000 dist/test/**/*.test.js",
+    "test:selective": "node scripts/test-selective.ts",
     "test:package": "npm run build && npm run prepare-package-test && node --test dist/test/offline/package.test.js",
     "test:local-directory": "bash scripts/local-directory.sh",
     "smoke:live": "node scripts/live-smoke.ts",
