@@ -18,6 +18,7 @@ export const FULL_SUITE_FILES = new Set([
   "src/cli-main.ts",
   "src/core.ts",
   "src/config.ts",
+  "src/entry.ts",
   "src/index.ts",
   "src/toon.d.ts",
   "src/version.ts",
@@ -169,11 +170,7 @@ export function isPureDocFile(filePath: string, readmeGeneratedChanged = true): 
   if (normalized === README_FILE) return !readmeGeneratedChanged;
   if (normalized in GENERATED_GUIDANCE_FILES) return false;
   if (DOC_FILES.has(normalized)) return true;
-  if (!normalized.endsWith(".md")) return false;
-  return !normalized.includes("/")
-    || normalized.startsWith("docs/")
-    || normalized.startsWith("skills/")
-    || normalized.startsWith(".agents/");
+  return normalized.endsWith(".md");
 }
 
 export function isFullSuiteFile(filePath: string): boolean {
@@ -184,7 +181,8 @@ export function isFullSuiteFile(filePath: string): boolean {
 
 export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
   const srcFiles = walkTsFiles(rootDir, "src");
-  const allTests = walkTsFiles(rootDir, "test/offline").filter(file => file.endsWith(".test.ts"));
+  const allOfflineFiles = walkTsFiles(rootDir, "test/offline");
+  const allTests = allOfflineFiles.filter(file => file.endsWith(".test.ts"));
   const supportFiles = existsSync(resolve(rootDir, "test/support"))
     ? walkTsFiles(rootDir, "test/support")
     : [];
@@ -199,7 +197,7 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
     set.add(dependent);
   };
 
-  const scanTargets = [...srcFiles, ...supportFiles, ...allTests];
+  const scanTargets = [...srcFiles, ...supportFiles, ...allOfflineFiles];
   if (existsSync(resolve(rootDir, SKILL_GENERATOR_FILE))) {
     scanTargets.push(SKILL_GENERATOR_FILE);
   }
@@ -216,7 +214,11 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
       const resolvedPath = toPosix(
         relative(rootDir, resolve(rootDir, dirname(file), specifier)),
       ).replace(/^dist\/src\//, "src/").replace(/\.js$/, ".ts");
-      if (!resolvedPath.startsWith("src/") && !resolvedPath.startsWith("test/support/")) continue;
+      if (
+        !resolvedPath.startsWith("src/")
+        && !resolvedPath.startsWith("test/support/")
+        && !resolvedPath.startsWith("test/offline/")
+      ) continue;
       addEdge(resolvedPath, file);
     }
 
@@ -225,12 +227,6 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
         const sourceFile = match[1].replace(/\.js$/, ".ts");
         addEdge(sourceFile, file);
       }
-    }
-  }
-
-  if (allTests.includes(ARCHITECTURE_TEST_FILE)) {
-    for (const srcFile of srcFiles) {
-      addEdge(srcFile, ARCHITECTURE_TEST_FILE);
     }
   }
 
@@ -362,6 +358,7 @@ export function planSelectiveRun(
         };
       }
       for (const testFile of affected.tests) selectedTests.add(testFile);
+      if (allTestSet.has(ARCHITECTURE_TEST_FILE)) selectedTests.add(ARCHITECTURE_TEST_FILE);
       if (affected.runSkillCheck) runSkillCheck = true;
       continue;
     }

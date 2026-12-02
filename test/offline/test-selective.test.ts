@@ -73,7 +73,8 @@ test("prose-only documentation diffs skip tests", () => {
     ["docs/safety.md"],
     ["docs/kerberos.md"],
     ["DESIGN.md"],
-    ["DESIGN.md", "docs/safety.md"],
+    ["design/README.md"],
+    ["DESIGN.md", "design/README.md", "docs/safety.md"],
     ["AGENTS.md"],
     ["CONTRIBUTING.md"],
     ["SECURITY.md", "CHANGELOG.md", "LICENSE"],
@@ -144,8 +145,10 @@ test("dependency graph traverses src, test helpers, CLI consumers, architecture,
     await writeFile(join(repo, "src/feature-b.ts"), "export const b = 2;\n");
     await writeFile(join(repo, "src/feature-c.ts"), "export const c = 3;\n");
     await writeFile(join(repo, "src/feature-d.ts"), "export const d = 4;\n");
-    await writeFile(join(repo, "src/skill.ts"), "export const skill = 5;\n");
-    await writeFile(join(repo, "src/setup.ts"), "export const setup = 6;\n");
+    await writeFile(join(repo, "src/feature-e.ts"), "export const e = 5;\n");
+    await writeFile(join(repo, "src/unmapped.ts"), "export const unmapped = 0;\n");
+    await writeFile(join(repo, "src/skill.ts"), "export const skill = 6;\n");
+    await writeFile(join(repo, "src/setup.ts"), "export const setup = 7;\n");
     await writeFile(join(repo, "src/cli.ts"), [
       'import { a } from "./feature-a.js";',
       'import { setup } from "./setup.js";',
@@ -169,6 +172,8 @@ test("dependency graph traverses src, test helpers, CLI consumers, architecture,
     await writeFile(join(repo, "test/offline/helper-consumer.test.ts"), 'import { fixture } from "../support/fixtures.js";\nvoid fixture;\n');
     await writeFile(join(repo, "test/offline/feature-c.test.ts"), 'import { c } from "../../src/feature-c.js";\nvoid c;\n');
     await writeFile(join(repo, "test/offline/feature-d.test.ts"), 'import { d } from "../../src/feature-d.js";\nvoid d;\n');
+    await writeFile(join(repo, "test/offline/helper.ts"), 'import { e } from "../../src/feature-e.js";\nexport const helperValue = e;\n');
+    await writeFile(join(repo, "test/offline/colocated.test.ts"), 'import { helperValue } from "./helper.js";\nvoid helperValue;\n');
     await writeFile(join(repo, "test/offline/skill.test.ts"), 'import { skill } from "../../src/skill.js";\nvoid skill;\n');
     await writeFile(join(repo, "test/offline/setup.test.ts"), 'import { setup } from "../../src/setup.js";\nvoid setup;\n');
     await writeFile(join(repo, "test/offline/package.test.ts"), 'const bin = "dist/src/cli.js";\nvoid bin;\n');
@@ -204,6 +209,18 @@ test("dependency graph traverses src, test helpers, CLI consumers, architecture,
     assert.ok(!featureCPlan.tests.includes("test/offline/feature-a.test.ts"));
     assert.ok(!featureCPlan.tests.includes("test/offline/feature-d.test.ts"));
 
+    const featureEPlan = planSelectiveRun(["src/feature-e.ts"], fixtureGraph);
+    assert.equal(featureEPlan.mode, "selective");
+    assert.deepEqual(featureEPlan.tests, [
+      "test/offline/architecture.test.ts",
+      "test/offline/colocated.test.ts",
+    ]);
+
+    const unmappedPlan = planSelectiveRun(["src/unmapped.ts"], fixtureGraph);
+    assert.equal(unmappedPlan.mode, "full");
+    assert.match(unmappedPlan.reason, /unmapped source file: src\/unmapped\.ts/);
+    assert.deepEqual(unmappedPlan.tests, fixtureGraph.allTests);
+
     const skillPlan = planSelectiveRun(["src/skill.ts"], fixtureGraph);
     assert.equal(skillPlan.mode, "selective");
     assert.deepEqual(skillPlan.tests, [
@@ -233,6 +250,7 @@ test("every explicit shared or core file and prefix falls back to the full suite
     "tsconfig.json",
     "src/cli.ts",
     "src/cli-main.ts",
+    "src/entry.ts",
     "src/version.ts",
     "src/home.ts",
     "src/skill-hint.ts",
