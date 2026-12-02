@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 interface DependencyGraph {
   allTests: string[];
   reverseImports: Map<string, Set<string>>;
+  unresolvedImportFiles: string[];
 }
 
 interface SelectivePlan {
@@ -58,6 +59,7 @@ const staticGraph: DependencyGraph = {
     "test/offline/test-selective.test.ts",
   ],
   reverseImports: new Map(),
+  unresolvedImportFiles: [],
 };
 
 test("empty diff skips build, lint, and tests", () => {
@@ -124,13 +126,15 @@ test("checked generated guidance artifacts run skill check and matching tests", 
 });
 
 test("fixture-bearing Markdown takes precedence over docs-only and falls back to the full suite", () => {
-  const plan = planSelectiveRun(["docs/configuration.md"], staticGraph);
-  assert.equal(plan.mode, "full");
-  assert.deepEqual(plan.tests, staticGraph.allTests);
-  assert.equal(plan.runBuild, true);
-  assert.equal(plan.runLint, true);
-  assert.equal(plan.runPackagePrep, true);
-  assert.equal(plan.runSkillCheck, true);
+  for (const file of ["docs/configuration.md", "test/offline/fixtures/expected.md"]) {
+    const plan = planSelectiveRun([file], staticGraph);
+    assert.equal(plan.mode, "full", file);
+    assert.deepEqual(plan.tests, staticGraph.allTests, file);
+    assert.equal(plan.runBuild, true, file);
+    assert.equal(plan.runLint, true, file);
+    assert.equal(plan.runPackagePrep, true, file);
+    assert.equal(plan.runSkillCheck, true, file);
+  }
 });
 
 test("dependency graph traverses src, test helpers, CLI consumers, architecture, and skill generator while excluding unrelated suites", async () => {
@@ -172,8 +176,9 @@ test("dependency graph traverses src, test helpers, CLI consumers, architecture,
     await writeFile(join(repo, "test/offline/helper-consumer.test.ts"), 'import { fixture } from "../support/fixtures.js";\nvoid fixture;\n');
     await writeFile(join(repo, "test/offline/feature-c.test.ts"), 'import { c } from "../../src/feature-c.js";\nvoid c;\n');
     await writeFile(join(repo, "test/offline/feature-d.test.ts"), 'import { d } from "../../src/feature-d.js";\nvoid d;\n');
+    await writeFile(join(repo, "test/offline/feature-e-direct.test.ts"), 'import { e } from "../../src/feature-e.js";\nvoid e;\n');
     await writeFile(join(repo, "test/offline/helper.ts"), 'import { e } from "../../src/feature-e.js";\nexport const helperValue = e;\n');
-    await writeFile(join(repo, "test/offline/colocated.test.ts"), 'import { helperValue } from "./helper.js";\nvoid helperValue;\n');
+    await writeFile(join(repo, "test/offline/colocated.test.ts"), 'export async function load() { return import(`./helper.js`); }\n');
     await writeFile(join(repo, "test/offline/skill.test.ts"), 'import { skill } from "../../src/skill.js";\nvoid skill;\n');
     await writeFile(join(repo, "test/offline/setup.test.ts"), 'import { setup } from "../../src/setup.js";\nvoid setup;\n');
     await writeFile(join(repo, "test/offline/package.test.ts"), 'const bin = "dist/src/cli.js";\nvoid bin;\n');
@@ -214,6 +219,7 @@ test("dependency graph traverses src, test helpers, CLI consumers, architecture,
     assert.deepEqual(featureEPlan.tests, [
       "test/offline/architecture.test.ts",
       "test/offline/colocated.test.ts",
+      "test/offline/feature-e-direct.test.ts",
     ]);
 
     const unmappedPlan = planSelectiveRun(["src/unmapped.ts"], fixtureGraph);
@@ -238,6 +244,30 @@ test("dependency graph traverses src, test helpers, CLI consumers, architecture,
     ]);
     assert.equal(setupPlan.runSkillCheck, true);
     assert.equal(setupPlan.runPackagePrep, true);
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
+});
+
+test("unresolvable dynamic imports fall back to the full suite even when a leaf has a direct consumer", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "ldap-axi-selective-dynamic-"));
+  try {
+    await mkdir(join(repo, "src"), { recursive: true });
+    await mkdir(join(repo, "test/offline"), { recursive: true });
+    await writeFile(join(repo, "src/leaf.ts"), "export const leaf = 1;\n");
+    await writeFile(join(repo, "test/offline/leaf.test.ts"), 'import { leaf } from "../../src/leaf.js";\nvoid leaf;\n');
+    await writeFile(join(repo, "test/offline/helper.ts"), 'import { leaf } from "../../src/leaf.js";\nexport const h = leaf;\n');
+    await writeFile(
+      join(repo, "test/offline/dynamic-consumer.test.ts"),
+      'const target = "helper";\nexport async function load() { return import(`./${target}.js`); }\n',
+    );
+
+    const dynamicGraph = buildDependencyGraph(repo);
+    assert.deepEqual(dynamicGraph.unresolvedImportFiles, ["test/offline/dynamic-consumer.test.ts"]);
+    const plan = planSelectiveRun(["src/leaf.ts"], dynamicGraph);
+    assert.equal(plan.mode, "full");
+    assert.match(plan.reason, /unresolved dynamic import in test\/offline\/dynamic-consumer\.test\.ts/);
+    assert.deepEqual(plan.tests, dynamicGraph.allTests);
   } finally {
     await rm(repo, { recursive: true, force: true });
   }

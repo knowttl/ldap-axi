@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, normalize, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import ts from "typescript";
 
 export const FULL_SUITE_FILES = new Set([
   "package.json",
@@ -85,6 +86,7 @@ const SKILL_GENERATOR_FILE = "scripts/generate-skill.ts";
 export interface DependencyGraph {
   allTests: string[];
   reverseImports: Map<string, Set<string>>;
+  unresolvedImportFiles: string[];
 }
 
 export interface SelectivePlan {
@@ -167,6 +169,7 @@ export function hasReadmeGeneratedRegionChanged(baseRef = "origin/main", rootDir
 export function isPureDocFile(filePath: string, readmeGeneratedChanged = true): boolean {
   const normalized = toPosix(filePath);
   if (isFullSuiteFile(normalized)) return false;
+  if (normalized.startsWith("test/")) return false;
   if (normalized === README_FILE) return !readmeGeneratedChanged;
   if (normalized in GENERATED_GUIDANCE_FILES) return false;
   if (DOC_FILES.has(normalized)) return true;
@@ -179,6 +182,91 @@ export function isFullSuiteFile(filePath: string): boolean {
   return FULL_SUITE_PREFIXES.some(prefix => normalized.startsWith(prefix));
 }
 
+function unwrapExpression(expr: ts.Expression): ts.Expression {
+  let current = expr;
+  while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isSatisfiesExpression(current)) {
+    current = current.expression;
+  }
+  return current;
+}
+
+function getLiteralString(expr: ts.Expression): string | null {
+  const unwrapped = unwrapExpression(expr);
+  if (ts.isStringLiteral(unwrapped) || ts.isNoSubstitutionTemplateLiteral(unwrapped)) {
+    return unwrapped.text;
+  }
+  return null;
+}
+
+function extractResolveTarget(expr: ts.Expression): string | null {
+  const unwrapped = unwrapExpression(expr);
+  if (!ts.isCallExpression(unwrapped)) return null;
+  if (!ts.isIdentifier(unwrapped.expression) || unwrapped.expression.text !== "resolve") return null;
+  if (unwrapped.arguments.length === 0) return null;
+  const lastArg = unwrapped.arguments[unwrapped.arguments.length - 1];
+  return getLiteralString(lastArg);
+}
+
+function extractDynamicImportTarget(
+  expr: ts.Expression,
+  constResolveTargets: Map<string, string>,
+): { kind: "specifier"; value: string } | { kind: "repo-path"; value: string } | { kind: "ignore" } | { kind: "unresolved" } {
+  const unwrapped = unwrapExpression(expr);
+  const direct = getLiteralString(unwrapped);
+  if (direct !== null) {
+    return { kind: "specifier", value: direct };
+  }
+
+  if (ts.isTemplateExpression(unwrapped)) {
+    if (unwrapped.head.text.startsWith("data:")) return { kind: "ignore" };
+    if (unwrapped.head.text === "" && unwrapped.templateSpans.length === 1) {
+      const span = unwrapped.templateSpans[0];
+      if (span.literal.text === "" || span.literal.text.startsWith("?")) {
+        return extractDynamicImportTarget(span.expression, constResolveTargets);
+      }
+    }
+    return { kind: "unresolved" };
+  }
+
+  if (ts.isPropertyAccessExpression(unwrapped) && unwrapped.name.text === "href") {
+    const target = unwrapExpression(unwrapped.expression);
+    if (ts.isNewExpression(target) && ts.isIdentifier(target.expression) && target.expression.text === "URL") {
+      if (target.arguments && target.arguments.length >= 2) {
+        const spec = getLiteralString(target.arguments[0]);
+        if (spec !== null) return { kind: "specifier", value: spec };
+      }
+    }
+    if (ts.isCallExpression(target) && ts.isIdentifier(target.expression) && target.expression.text === "pathToFileURL") {
+      if (target.arguments.length === 1) {
+        const inner = unwrapExpression(target.arguments[0]);
+        const resolved = extractResolveTarget(inner);
+        if (resolved !== null) return { kind: "repo-path", value: resolved };
+        if (ts.isIdentifier(inner)) {
+          const bound = constResolveTargets.get(inner.text);
+          if (bound !== undefined) return { kind: "repo-path", value: bound };
+        }
+      }
+    }
+  }
+
+  return { kind: "unresolved" };
+}
+
+function resolveRelativeTarget(rootDir: string, fromFile: string, specifier: string): string {
+  const raw = toPosix(relative(rootDir, resolve(rootDir, dirname(fromFile), specifier)))
+    .replace(/^dist\/src\//, "src/");
+  if (raw.endsWith(".js")) return raw.replace(/\.js$/, ".ts");
+  if (raw.endsWith(".ts")) return raw;
+  if (existsSync(resolve(rootDir, `${raw}.ts`))) return `${raw}.ts`;
+  if (existsSync(resolve(rootDir, `${raw}/index.ts`))) return `${raw}/index.ts`;
+  return raw;
+}
+
+function normalizeRepoPath(repoPath: string): string {
+  const normalized = toPosix(repoPath).replace(/^dist\/src\//, "src/");
+  return normalized.endsWith(".js") ? normalized.replace(/\.js$/, ".ts") : normalized;
+}
+
 export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
   const srcFiles = walkTsFiles(rootDir, "src");
   const allOfflineFiles = walkTsFiles(rootDir, "test/offline");
@@ -187,8 +275,14 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
     ? walkTsFiles(rootDir, "test/support")
     : [];
   const reverseImports = new Map<string, Set<string>>();
+  const unresolvedImportFiles = new Set<string>();
 
   const addEdge = (target: string, dependent: string) => {
+    if (
+      !target.startsWith("src/")
+      && !target.startsWith("test/support/")
+      && !target.startsWith("test/offline/")
+    ) return;
     let set = reverseImports.get(target);
     if (!set) {
       set = new Set();
@@ -205,32 +299,65 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
   for (const file of scanTargets) {
     const content = readFileSync(resolve(rootDir, file), "utf8");
     const isNonSource = !file.startsWith("src/");
+    const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const constResolveTargets = new Map<string, string>();
 
-    const relativeSpecifiers = [
-      ...content.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)["'](\.[^"']+)["']/g),
-    ].map(match => match[1]);
+    const collectConsts = (node: ts.Node) => {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+        const resolved = extractResolveTarget(node.initializer);
+        if (resolved !== null) constResolveTargets.set(node.name.text, resolved);
+      }
+      ts.forEachChild(node, collectConsts);
+    };
+    collectConsts(sourceFile);
 
-    for (const specifier of relativeSpecifiers) {
-      const resolvedPath = toPosix(
-        relative(rootDir, resolve(rootDir, dirname(file), specifier)),
-      ).replace(/^dist\/src\//, "src/").replace(/\.js$/, ".ts");
-      if (
-        !resolvedPath.startsWith("src/")
-        && !resolvedPath.startsWith("test/support/")
-        && !resolvedPath.startsWith("test/offline/")
-      ) continue;
-      addEdge(resolvedPath, file);
-    }
+    const recordSpecifier = (specifier: string) => {
+      if (!specifier.startsWith(".")) return;
+      addEdge(resolveRelativeTarget(rootDir, file, specifier), file);
+    };
+
+    const visit = (node: ts.Node) => {
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+        recordSpecifier(node.moduleSpecifier.text);
+      } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+        recordSpecifier(node.moduleSpecifier.text);
+      } else if (
+        ts.isImportTypeNode(node)
+        && ts.isLiteralTypeNode(node.argument)
+        && ts.isStringLiteral(node.argument.literal)
+      ) {
+        recordSpecifier(node.argument.literal.text);
+      } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+        if (node.arguments.length === 0) {
+          if (file !== ARCHITECTURE_TEST_FILE) unresolvedImportFiles.add(file);
+        } else {
+          const target = extractDynamicImportTarget(node.arguments[0], constResolveTargets);
+          if (target.kind === "specifier") {
+            recordSpecifier(target.value);
+          } else if (target.kind === "repo-path") {
+            addEdge(normalizeRepoPath(target.value), file);
+          } else if (target.kind === "unresolved" && file !== ARCHITECTURE_TEST_FILE) {
+            unresolvedImportFiles.add(file);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
 
     if (isNonSource) {
       for (const match of content.matchAll(/(?:^|["'`(/])(?:\.\/)?dist\/(src\/[A-Za-z0-9_./-]+\.js)/g)) {
-        const sourceFile = match[1].replace(/\.js$/, ".ts");
-        addEdge(sourceFile, file);
+        const sourceTarget = match[1].replace(/\.js$/, ".ts");
+        addEdge(sourceTarget, file);
       }
     }
   }
 
-  return { allTests, reverseImports };
+  return {
+    allTests,
+    reverseImports,
+    unresolvedImportFiles: [...unresolvedImportFiles].sort(),
+  };
 }
 
 function collectAffected(startFile: string, graph: DependencyGraph): { tests: string[]; runSkillCheck: boolean } {
@@ -343,6 +470,19 @@ export function planSelectiveRun(
     }
 
     if (file.startsWith("src/") && file.endsWith(".ts")) {
+      if (graph.unresolvedImportFiles.length > 0) {
+        return {
+          mode: "full",
+          reason: `unresolved dynamic import in ${graph.unresolvedImportFiles[0]}`,
+          changedFiles: normalized,
+          tests: graph.allTests,
+          totalTests,
+          runBuild: true,
+          runLint: true,
+          runPackagePrep: true,
+          runSkillCheck: true,
+        };
+      }
       const affected = collectAffected(file, graph);
       if (affected.tests.length === 0) {
         return {
