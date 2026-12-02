@@ -55,6 +55,20 @@ const SKILL_CHECK_TRIGGERS = new Set([
   ".agents/skills/axi/SKILL.md",
 ]);
 
+const CLI_TEST_SCOPES: Record<string, string[]> = {
+  "test/offline/setup.test.ts": ["src/setup.ts", "src/home.ts", "src/skill.ts"],
+  "test/offline/skill-hint.test.ts": ["src/skill-hint.ts", "src/home.ts", "src/skill.ts"],
+  "test/offline/package.test.ts": [
+    "src/version.ts",
+    "src/directory/auth.ts",
+    "src/directory/gssapi.ts",
+    "src/directory/protected-stream.ts",
+  ],
+  "test/offline/credentials.test.ts": ["src/auth.ts", "src/secrets.ts", "src/private-file.ts"],
+  "test/offline/readme.test.ts": ["src/auth.ts", "src/user.ts"],
+  "test/offline/skill.test.ts": ["src/skill.ts", "src/home.ts"],
+};
+
 export interface DependencyGraph {
   allTests: string[];
   reverseImports: Map<string, Set<string>>;
@@ -116,8 +130,15 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
     set.add(dependent);
   };
 
+  const allTestSet = new Set(allTests);
+  for (const [testFile, sources] of Object.entries(CLI_TEST_SCOPES)) {
+    if (!allTestSet.has(testFile)) continue;
+    for (const source of sources) addEdge(source, testFile);
+  }
+
   for (const file of [...srcFiles, ...allTests]) {
     const content = readFileSync(resolve(rootDir, file), "utf8");
+    const isScopedCliTest = file in CLI_TEST_SCOPES;
     const relativeSpecifiers = [
       ...content.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)["'](\.[^"']+)["']/g),
     ].map(match => match[1]);
@@ -126,12 +147,16 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
       const resolvedPath = toPosix(
         relative(rootDir, resolve(rootDir, dirname(file), specifier)),
       ).replace(/\.js$/, ".ts");
-      if (resolvedPath.startsWith("src/")) addEdge(resolvedPath, file);
+      if (resolvedPath.startsWith("src/")) {
+        if (isScopedCliTest && resolvedPath === "src/cli.ts") continue;
+        addEdge(resolvedPath, file);
+      }
     }
 
     if (file.startsWith("test/offline/")) {
       for (const match of content.matchAll(/(?:^|["'`(/])(?:\.\/)?dist\/(src\/[A-Za-z0-9_./-]+\.js)/g)) {
         const sourceFile = match[1].replace(/\.js$/, ".ts");
+        if (isScopedCliTest && sourceFile === "src/cli.ts") continue;
         addEdge(sourceFile, file);
       }
     }
@@ -301,18 +326,17 @@ export function collectChangedFiles(baseRef = "origin/main", rootDir = process.c
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     }).trim();
-    const diffOutput = execFileSync("git", ["diff", "--no-renames", "--name-only", mergeBase], {
+    const diffOutput = execFileSync("git", ["diff", "--no-renames", "--name-only", "-z", mergeBase], {
       cwd: rootDir,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
-    const untrackedOutput = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], {
+    const untrackedOutput = execFileSync("git", ["ls-files", "--others", "--exclude-standard", "-z"], {
       cwd: rootDir,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
-    return [...diffOutput.split(/\r?\n/), ...untrackedOutput.split(/\r?\n/)]
-      .map(line => line.trim())
+    return [...diffOutput.split("\0"), ...untrackedOutput.split("\0")]
       .filter(Boolean)
       .map(line => toPosix(normalize(line)));
   } catch {

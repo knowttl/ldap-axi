@@ -73,29 +73,55 @@ test("shipped skill files run skill tests and skill check", () => {
   }
 });
 
-test("leaf source changes follow imports and CLI subprocess references while skipping unrelated suites", () => {
+test("leaf source changes select affected command and CLI tests without dragging in unrelated CLI suites", () => {
   const dnPlan = planSelectiveRun(["src/directory/dn.ts"], graph);
   assert.equal(dnPlan.mode, "selective");
   assert.ok(dnPlan.tests.includes("test/offline/dn.test.ts"));
   assert.ok(dnPlan.tests.includes("test/offline/identity.test.ts"));
-  assert.ok(dnPlan.tests.includes("test/offline/setup.test.ts"));
-  assert.ok(dnPlan.tests.includes("test/offline/skill-hint.test.ts"));
-  assert.ok(dnPlan.tests.includes("test/offline/package.test.ts"));
-  assert.equal(dnPlan.runPackagePrep, true);
-  assert.ok(!dnPlan.tests.includes("test/offline/client-gssapi.test.ts"));
-  assert.ok(!dnPlan.tests.includes("test/offline/sasl.test.ts"));
-  assert.ok(!dnPlan.tests.includes("test/offline/native-release.test.ts"));
-  assert.ok(!dnPlan.tests.includes("test/offline/release-please.test.ts"));
+  assert.ok(dnPlan.tests.includes("test/offline/user-commands.test.ts"));
+  assert.ok(dnPlan.tests.includes("test/offline/readme.test.ts"));
+  assert.ok(!dnPlan.tests.includes("test/offline/setup.test.ts"));
+  assert.ok(!dnPlan.tests.includes("test/offline/skill-hint.test.ts"));
+  assert.ok(!dnPlan.tests.includes("test/offline/package.test.ts"));
+  assert.ok(!dnPlan.tests.includes("test/offline/credentials.test.ts"));
+  assert.equal(dnPlan.runPackagePrep, false);
 
-  const uacPlan = planSelectiveRun(["src/directory/uac.ts"], graph);
-  assert.equal(uacPlan.mode, "selective");
-  assert.ok(uacPlan.tests.includes("test/offline/ad-decode.test.ts"));
-  assert.ok(uacPlan.tests.includes("test/offline/user-commands.test.ts"));
-  assert.ok(!uacPlan.tests.includes("test/offline/client-gssapi.test.ts"));
+  const setupPlan = planSelectiveRun(["src/setup.ts"], graph);
+  assert.equal(setupPlan.mode, "selective");
+  assert.ok(setupPlan.tests.includes("test/offline/setup.test.ts"));
+  assert.ok(!setupPlan.tests.includes("test/offline/dn.test.ts"));
+
+  const hintPlan = planSelectiveRun(["src/skill-hint.ts"], graph);
+  assert.equal(hintPlan.mode, "selective");
+  assert.ok(hintPlan.tests.includes("test/offline/skill-hint.test.ts"));
+
+  const versionPlan = planSelectiveRun(["src/version.ts"], graph);
+  assert.equal(versionPlan.mode, "selective");
+  assert.ok(versionPlan.tests.includes("test/offline/package.test.ts"));
+  assert.equal(versionPlan.runPackagePrep, true);
 
   const tracePlan = planSelectiveRun(["src/directory/trace.ts"], graph);
   assert.equal(tracePlan.mode, "selective");
   assert.ok(tracePlan.tests.includes("test/offline/trace.test.ts"));
+});
+
+test("unscoped CLI subprocess tests are conservatively selected for leaves reachable from cli.ts", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "ldap-axi-selective-cli-graph-"));
+  try {
+    await mkdir(join(repo, "src"), { recursive: true });
+    await mkdir(join(repo, "test/offline"), { recursive: true });
+    await writeFile(join(repo, "src/leaf.ts"), "export const value = 1;\n");
+    await writeFile(join(repo, "src/cli.ts"), 'import { value } from "./leaf.js";\nexport const out = value;\n');
+    await writeFile(join(repo, "test/offline/leaf.test.ts"), 'import { value } from "../../src/leaf.js";\nvoid value;\n');
+    await writeFile(join(repo, "test/offline/custom-cli.test.ts"), 'const bin = "dist/src/cli.js";\nvoid bin;\n');
+
+    const localGraph = buildDependencyGraph(repo);
+    const plan = planSelectiveRun(["src/leaf.ts"], localGraph);
+    assert.equal(plan.mode, "selective");
+    assert.deepEqual(plan.tests, ["test/offline/custom-cli.test.ts", "test/offline/leaf.test.ts"]);
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
 });
 
 test("every explicit shared or core file and prefix falls back to the full suite", () => {
@@ -144,6 +170,36 @@ test("renaming a shared fixture into docs reports both paths and triggers full-s
     const plan = planSelectiveRun(changed, graph);
     assert.equal(plan.mode, "full");
     assert.match(plan.reason, /test\/support\/helper\.ts/);
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
+});
+
+test("non-ASCII documentation paths stay unquoted and classify as docs-only", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "ldap-axi-selective-utf8-"));
+  try {
+    const git = (args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: "pipe" });
+    git(["init"]);
+    git(["config", "user.email", "test@example.test"]);
+    git(["config", "user.name", "Test"]);
+    await mkdir(join(repo, "docs"), { recursive: true });
+    await writeFile(join(repo, "docs/base.md"), "base\n");
+    git(["add", "docs/base.md"]);
+    git(["commit", "-m", "init"]);
+    const baseSha = git(["rev-parse", "HEAD"]).trim();
+
+    await writeFile(join(repo, "docs/café.md"), "tracked non-ascii\n");
+    git(["add", "docs/café.md"]);
+    git(["commit", "-m", "add non-ascii doc"]);
+    await writeFile(join(repo, "docs/naïve.md"), "untracked non-ascii\n");
+
+    const changed = collectChangedFiles(baseSha, repo);
+    assert.ok(changed !== null);
+    assert.ok(changed.includes("docs/café.md"), JSON.stringify(changed));
+    assert.ok(changed.includes("docs/naïve.md"), JSON.stringify(changed));
+    const plan = planSelectiveRun(changed, graph);
+    assert.equal(plan.mode, "docs-only");
+    assert.deepEqual(plan.tests, []);
   } finally {
     await rm(repo, { recursive: true, force: true });
   }
