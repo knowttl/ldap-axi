@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, normalize, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -19,6 +19,13 @@ export const FULL_SUITE_FILES = new Set([
   "src/config.ts",
   "src/index.ts",
   "src/toon.d.ts",
+  "src/version.ts",
+  "src/home.ts",
+  "src/skill-hint.ts",
+  "src/render.ts",
+  "src/schema.ts",
+  "src/secrets.ts",
+  "src/private-file.ts",
   "src/directory/client.ts",
   "src/directory/errors.ts",
   "src/directory/auth.ts",
@@ -44,33 +51,12 @@ const DOC_FILES = new Set([
   "LICENSE",
 ]);
 
-const SKILL_CHECK_TRIGGERS = new Set([
-  "src/skill.ts",
-  "src/home.ts",
-]);
-
-const CLI_SHARED_SOURCES = [
-  "src/version.ts",
-  "src/home.ts",
-  "src/skill-hint.ts",
-  "src/render.ts",
-  "src/secrets.ts",
-  "src/schema.ts",
-];
+const DOC_FIXTURE_TESTS: Record<string, string[]> = {
+  "docs/configuration.md": ["test/offline/readme.test.ts"],
+};
 
 const ARCHITECTURE_TEST_FILE = "test/offline/architecture.test.ts";
-
-const CLI_COMMAND_SOURCES: Record<string, string[]> = {
-  entry: ["src/entry.ts"],
-  user: ["src/user.ts"],
-  group: ["src/group.ts"],
-  computer: ["src/computer.ts"],
-  auth: ["src/auth.ts"],
-  server: ["src/server.ts"],
-  setup: ["src/setup.ts", "src/skill.ts"],
-  profile: ["src/config.ts"],
-  config: ["src/config.ts"],
-};
+const SKILL_GENERATOR_FILE = "scripts/generate-skill.ts";
 
 export interface DependencyGraph {
   allTests: string[];
@@ -109,6 +95,7 @@ function walkTsFiles(rootDir: string, relDir: string): string[] {
 
 export function isPureDocFile(filePath: string): boolean {
   const normalized = toPosix(filePath);
+  if (normalized in DOC_FIXTURE_TESTS) return false;
   if (DOC_FILES.has(normalized)) return true;
   if (!normalized.endsWith(".md")) return false;
   return normalized.startsWith("docs/")
@@ -120,37 +107,6 @@ export function isFullSuiteFile(filePath: string): boolean {
   const normalized = toPosix(filePath);
   if (FULL_SUITE_FILES.has(normalized)) return true;
   return FULL_SUITE_PREFIXES.some(prefix => normalized.startsWith(prefix));
-}
-
-function deriveCliSources(content: string): string[] | null {
-  if (/\.split\s*\(/.test(content) && /\brun\s*\(/.test(content)) {
-    return null;
-  }
-
-  const sources = new Set<string>();
-  let matchedCommandOrFlag = false;
-
-  for (const [command, mapped] of Object.entries(CLI_COMMAND_SOURCES)) {
-    if (new RegExp(`["']${command}["']`).test(content)) {
-      matchedCommandOrFlag = true;
-      for (const source of mapped) sources.add(source);
-    }
-  }
-
-  if (/["'](?:--version|-v|-V)["']/.test(content)) {
-    matchedCommandOrFlag = true;
-  }
-
-  if (/["'](?:--offline|--session-start|--help|-h)["']/.test(content)) {
-    matchedCommandOrFlag = true;
-  }
-
-  if (!matchedCommandOrFlag) {
-    return null;
-  }
-
-  for (const source of CLI_SHARED_SOURCES) sources.add(source);
-  return [...sources];
 }
 
 export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
@@ -167,10 +123,14 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
     set.add(dependent);
   };
 
-  for (const file of [...srcFiles, ...allTests]) {
+  const scanTargets = [...srcFiles, ...allTests];
+  if (existsSync(resolve(rootDir, SKILL_GENERATOR_FILE))) {
+    scanTargets.push(SKILL_GENERATOR_FILE);
+  }
+
+  for (const file of scanTargets) {
     const content = readFileSync(resolve(rootDir, file), "utf8");
-    const isTestFile = file.startsWith("test/offline/");
-    let referencesCli = false;
+    const isNonSource = !file.startsWith("src/");
 
     const relativeSpecifiers = [
       ...content.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)["'](\.[^"']+)["']/g),
@@ -179,32 +139,15 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
     for (const specifier of relativeSpecifiers) {
       const resolvedPath = toPosix(
         relative(rootDir, resolve(rootDir, dirname(file), specifier)),
-      ).replace(/\.js$/, ".ts");
+      ).replace(/^dist\/src\//, "src/").replace(/\.js$/, ".ts");
       if (!resolvedPath.startsWith("src/")) continue;
-      if (isTestFile && resolvedPath === "src/cli.ts") {
-        referencesCli = true;
-        continue;
-      }
       addEdge(resolvedPath, file);
     }
 
-    if (isTestFile) {
+    if (isNonSource) {
       for (const match of content.matchAll(/(?:^|["'`(/])(?:\.\/)?dist\/(src\/[A-Za-z0-9_./-]+\.js)/g)) {
         const sourceFile = match[1].replace(/\.js$/, ".ts");
-        if (sourceFile === "src/cli.ts") {
-          referencesCli = true;
-          continue;
-        }
         addEdge(sourceFile, file);
-      }
-
-      if (referencesCli) {
-        const derived = deriveCliSources(content);
-        if (derived === null) {
-          addEdge("src/cli.ts", file);
-        } else {
-          for (const source of derived) addEdge(source, file);
-        }
       }
     }
   }
@@ -218,17 +161,20 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
   return { allTests, reverseImports };
 }
 
-function collectAffectedTests(startFile: string, graph: DependencyGraph): string[] {
+function collectAffected(startFile: string, graph: DependencyGraph): { tests: string[]; runSkillCheck: boolean } {
   const visited = new Set<string>([startFile]);
   const queue = [startFile];
   const tests = new Set<string>();
+  let runSkillCheck = false;
 
   while (queue.length > 0) {
     const current = queue.shift()!;
     const dependents = graph.reverseImports.get(current);
     if (!dependents) continue;
     for (const dep of dependents) {
-      if (dep.startsWith("test/offline/") && dep.endsWith(".test.ts")) {
+      if (dep === SKILL_GENERATOR_FILE) {
+        runSkillCheck = true;
+      } else if (dep.startsWith("test/offline/") && dep.endsWith(".test.ts")) {
         tests.add(dep);
       }
       if (!visited.has(dep)) {
@@ -238,7 +184,7 @@ function collectAffectedTests(startFile: string, graph: DependencyGraph): string
     }
   }
 
-  return [...tests].sort();
+  return { tests: [...tests].sort(), runSkillCheck };
 }
 
 export function planSelectiveRun(changedFiles: string[], graph: DependencyGraph): SelectivePlan {
@@ -295,7 +241,10 @@ export function planSelectiveRun(changedFiles: string[], graph: DependencyGraph)
   for (const file of normalized) {
     if (isPureDocFile(file)) continue;
 
-    if (SKILL_CHECK_TRIGGERS.has(file)) runSkillCheck = true;
+    if (file in DOC_FIXTURE_TESTS) {
+      for (const testFile of DOC_FIXTURE_TESTS[file]) selectedTests.add(testFile);
+      continue;
+    }
 
     if (file.startsWith("test/offline/") && file.endsWith(".test.ts")) {
       if (allTestSet.has(file)) {
@@ -316,8 +265,8 @@ export function planSelectiveRun(changedFiles: string[], graph: DependencyGraph)
     }
 
     if (file.startsWith("src/") && file.endsWith(".ts")) {
-      const affected = collectAffectedTests(file, graph);
-      if (affected.length === 0) {
+      const affected = collectAffected(file, graph);
+      if (affected.tests.length === 0) {
         return {
           mode: "full",
           reason: `unmapped source file: ${file}`,
@@ -330,7 +279,8 @@ export function planSelectiveRun(changedFiles: string[], graph: DependencyGraph)
           runSkillCheck: true,
         };
       }
-      for (const testFile of affected) selectedTests.add(testFile);
+      for (const testFile of affected.tests) selectedTests.add(testFile);
+      if (affected.runSkillCheck) runSkillCheck = true;
       continue;
     }
 
