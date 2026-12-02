@@ -33,7 +33,8 @@ export const FULL_SUITE_PREFIXES = [
   ".github/workflows/",
 ];
 
-const PURE_DOCS_FILES = new Set([
+const DOC_FILES = new Set([
+  "README.md",
   "AGENTS.md",
   "CLAUDE.md",
   "CONTRIBUTING.md",
@@ -42,10 +43,7 @@ const PURE_DOCS_FILES = new Set([
   "LICENSE",
 ]);
 
-const TESTED_DOC_FILES: Record<string, string[]> = {
-  "docs/configuration.md": ["test/offline/readme.test.ts"],
-  "docs/commands.md": ["test/offline/skill.test.ts"],
-  "README.md": ["test/offline/skill.test.ts"],
+const SKILL_FILES: Record<string, string[]> = {
   "skills/ldap-axi/SKILL.md": ["test/offline/skill.test.ts"],
   ".agents/skills/axi/SKILL.md": ["test/offline/skill.test.ts"],
 };
@@ -53,16 +51,9 @@ const TESTED_DOC_FILES: Record<string, string[]> = {
 const SKILL_CHECK_TRIGGERS = new Set([
   "src/skill.ts",
   "src/home.ts",
-  "docs/commands.md",
-  "README.md",
   "skills/ldap-axi/SKILL.md",
   ".agents/skills/axi/SKILL.md",
 ]);
-
-const EXTRA_SOURCE_TESTS: Record<string, string[]> = {
-  "src/setup.ts": ["test/offline/setup.test.ts"],
-  "src/skill-hint.ts": ["test/offline/skill-hint.test.ts"],
-};
 
 export interface DependencyGraph {
   allTests: string[];
@@ -101,8 +92,7 @@ function walkTsFiles(rootDir: string, relDir: string): string[] {
 
 export function isPureDocFile(filePath: string): boolean {
   const normalized = toPosix(filePath);
-  if (PURE_DOCS_FILES.has(normalized)) return true;
-  if (normalized in TESTED_DOC_FILES) return false;
+  if (DOC_FILES.has(normalized)) return true;
   return normalized.startsWith("docs/") && normalized.endsWith(".md");
 }
 
@@ -126,10 +116,6 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
     set.add(dependent);
   };
 
-  for (const [source, tests] of Object.entries(EXTRA_SOURCE_TESTS)) {
-    for (const testFile of tests) addEdge(source, testFile);
-  }
-
   for (const file of [...srcFiles, ...allTests]) {
     const content = readFileSync(resolve(rootDir, file), "utf8");
     const relativeSpecifiers = [
@@ -146,7 +132,7 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
     if (file.startsWith("test/offline/")) {
       for (const match of content.matchAll(/(?:^|["'`(/])(?:\.\/)?dist\/(src\/[A-Za-z0-9_./-]+\.js)/g)) {
         const sourceFile = match[1].replace(/\.js$/, ".ts");
-        if (sourceFile !== "src/cli.ts") addEdge(sourceFile, file);
+        addEdge(sourceFile, file);
       }
     }
   }
@@ -233,8 +219,8 @@ export function planSelectiveRun(changedFiles: string[], graph: DependencyGraph)
 
     if (SKILL_CHECK_TRIGGERS.has(file)) runSkillCheck = true;
 
-    if (file in TESTED_DOC_FILES) {
-      for (const testFile of TESTED_DOC_FILES[file]) selectedTests.add(testFile);
+    if (file in SKILL_FILES) {
+      for (const testFile of SKILL_FILES[file]) selectedTests.add(testFile);
       continue;
     }
 
@@ -315,7 +301,7 @@ export function collectChangedFiles(baseRef = "origin/main", rootDir = process.c
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     }).trim();
-    const diffOutput = execFileSync("git", ["diff", "--name-only", mergeBase], {
+    const diffOutput = execFileSync("git", ["diff", "--no-renames", "--name-only", mergeBase], {
       cwd: rootDir,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
