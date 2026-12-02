@@ -76,6 +76,7 @@ test("skill source changes trigger skill tests and skill check", () => {
 test("leaf source changes select affected command and CLI tests without dragging in unrelated CLI suites", () => {
   const dnPlan = planSelectiveRun(["src/directory/dn.ts"], graph);
   assert.equal(dnPlan.mode, "selective");
+  assert.ok(dnPlan.tests.includes("test/offline/architecture.test.ts"));
   assert.ok(dnPlan.tests.includes("test/offline/dn.test.ts"));
   assert.ok(dnPlan.tests.includes("test/offline/identity.test.ts"));
   assert.ok(dnPlan.tests.includes("test/offline/user-commands.test.ts"));
@@ -86,20 +87,27 @@ test("leaf source changes select affected command and CLI tests without dragging
 
   const setupPlan = planSelectiveRun(["src/setup.ts"], graph);
   assert.equal(setupPlan.mode, "selective");
+  assert.ok(setupPlan.tests.includes("test/offline/architecture.test.ts"));
   assert.ok(setupPlan.tests.includes("test/offline/setup.test.ts"));
   assert.ok(!setupPlan.tests.includes("test/offline/dn.test.ts"));
 
   const hintPlan = planSelectiveRun(["src/skill-hint.ts"], graph);
   assert.equal(hintPlan.mode, "selective");
+  assert.ok(hintPlan.tests.includes("test/offline/architecture.test.ts"));
   assert.ok(hintPlan.tests.includes("test/offline/skill-hint.test.ts"));
 
   const versionPlan = planSelectiveRun(["src/version.ts"], graph);
   assert.equal(versionPlan.mode, "selective");
+  assert.ok(versionPlan.tests.includes("test/offline/architecture.test.ts"));
   assert.ok(versionPlan.tests.includes("test/offline/package.test.ts"));
+  assert.ok(versionPlan.tests.includes("test/offline/setup.test.ts"));
+  assert.ok(versionPlan.tests.includes("test/offline/skill-hint.test.ts"));
+  assert.ok(!versionPlan.tests.includes("test/offline/dn.test.ts"));
   assert.equal(versionPlan.runPackagePrep, true);
 
   const tracePlan = planSelectiveRun(["src/directory/trace.ts"], graph);
   assert.equal(tracePlan.mode, "selective");
+  assert.ok(tracePlan.tests.includes("test/offline/architecture.test.ts"));
   assert.ok(tracePlan.tests.includes("test/offline/trace.test.ts"));
 });
 
@@ -149,6 +157,15 @@ test("every explicit shared or core file and prefix falls back to the full suite
     const plan = planSelectiveRun([sample], graph);
     assert.equal(plan.mode, "full", sample);
     assert.deepEqual(plan.tests, graph.allTests, sample);
+  }
+
+  for (const fixtureFile of [
+    "test/local-directory/openldap/seed.ldif",
+    "test/local-directory/openldap/Dockerfile",
+  ]) {
+    const plan = planSelectiveRun([fixtureFile], graph);
+    assert.equal(plan.mode, "full", fixtureFile);
+    assert.deepEqual(plan.tests, graph.allTests, fixtureFile);
   }
 
   const mixed = planSelectiveRun(["docs/safety.md", "package-lock.json"], graph);

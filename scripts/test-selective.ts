@@ -27,6 +27,7 @@ export const FULL_SUITE_FILES = new Set([
 
 export const FULL_SUITE_PREFIXES = [
   "test/support/",
+  "test/local-directory/",
   "scripts/",
   "vendor/",
   "prebuilds/",
@@ -47,6 +48,17 @@ const SKILL_CHECK_TRIGGERS = new Set([
   "src/skill.ts",
   "src/home.ts",
 ]);
+
+const CLI_SHARED_SOURCES = [
+  "src/version.ts",
+  "src/home.ts",
+  "src/skill-hint.ts",
+  "src/render.ts",
+  "src/secrets.ts",
+  "src/schema.ts",
+];
+
+const ARCHITECTURE_TEST_FILE = "test/offline/architecture.test.ts";
 
 const CLI_COMMAND_SOURCES: Record<string, string[]> = {
   entry: ["src/entry.ts"],
@@ -125,9 +137,8 @@ function deriveCliSources(content: string): string[] | null {
     }
   }
 
-  if (/["'](?:--version|-v)["']/.test(content)) {
+  if (/["'](?:--version|-v|-V)["']/.test(content)) {
     matchedCommandOrFlag = true;
-    sources.add("src/version.ts");
   }
 
   if (/["'](?:--offline|--session-start|--help|-h)["']/.test(content)) {
@@ -138,8 +149,7 @@ function deriveCliSources(content: string): string[] | null {
     return null;
   }
 
-  sources.add("src/home.ts");
-  sources.add("src/skill-hint.ts");
+  for (const source of CLI_SHARED_SOURCES) sources.add(source);
   return [...sources];
 }
 
@@ -196,6 +206,12 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
           for (const source of derived) addEdge(source, file);
         }
       }
+    }
+  }
+
+  if (allTests.includes(ARCHITECTURE_TEST_FILE)) {
+    for (const srcFile of srcFiles) {
+      addEdge(srcFile, ARCHITECTURE_TEST_FILE);
     }
   }
 
@@ -297,10 +313,6 @@ export function planSelectiveRun(changedFiles: string[], graph: DependencyGraph)
         runPackagePrep: true,
         runSkillCheck: true,
       };
-    }
-
-    if (file.startsWith("test/local-directory/")) {
-      continue;
     }
 
     if (file.startsWith("src/") && file.endsWith(".ts")) {
