@@ -158,21 +158,50 @@ test("every explicit shared or core file and prefix falls back to the full suite
   assert.equal(unclassified.mode, "full");
 });
 
-test("renaming a shared fixture into docs reports both paths and triggers full-suite fallback", async () => {
-  const repo = await mkdtemp(join(tmpdir(), "ldap-axi-selective-rename-"));
+async function withTempGitRepo(
+  prefix: string,
+  body: (repo: string, git: (args: string[]) => string) => Promise<void>,
+): Promise<void> {
+  const sandbox = await mkdtemp(join(tmpdir(), prefix));
   try {
-    const git = (args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: "pipe" });
+    const repo = join(sandbox, "repo");
+    const emptyConfig = join(sandbox, "gitconfig");
+    const noHooks = join(sandbox, "hooks");
+    await mkdir(repo, { recursive: true });
+    await mkdir(noHooks, { recursive: true });
+    await writeFile(emptyConfig, "");
+    const env = {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: emptyConfig,
+    };
+    const git = (args: string[]) => execFileSync("git", args, {
+      cwd: repo,
+      encoding: "utf8",
+      stdio: "pipe",
+      env,
+    });
     git(["init"]);
     git(["config", "user.email", "test@example.test"]);
     git(["config", "user.name", "Test"]);
+    git(["config", "commit.gpgSign", "false"]);
+    git(["config", "core.hooksPath", noHooks]);
+    await body(repo, git);
+  } finally {
+    await rm(sandbox, { recursive: true, force: true });
+  }
+}
+
+test("renaming a shared fixture into docs reports both paths and triggers full-suite fallback", async () => {
+  await withTempGitRepo("ldap-axi-selective-rename-", async (repo, git) => {
     await mkdir(join(repo, "test/support"), { recursive: true });
     await mkdir(join(repo, "docs"), { recursive: true });
     await writeFile(join(repo, "test/support/helper.ts"), "export const fixture = 1;\n");
     git(["add", "test/support/helper.ts"]);
-    git(["commit", "-m", "init"]);
+    git(["commit", "--no-verify", "--no-gpg-sign", "-m", "init"]);
     const baseSha = git(["rev-parse", "HEAD"]).trim();
     git(["mv", "test/support/helper.ts", "docs/helper.md"]);
-    git(["commit", "-m", "move fixture into docs"]);
+    git(["commit", "--no-verify", "--no-gpg-sign", "-m", "move fixture into docs"]);
 
     const changed = collectChangedFiles(baseSha, repo);
     assert.ok(changed !== null);
@@ -181,27 +210,20 @@ test("renaming a shared fixture into docs reports both paths and triggers full-s
     const plan = planSelectiveRun(changed, graph);
     assert.equal(plan.mode, "full");
     assert.match(plan.reason, /test\/support\/helper\.ts/);
-  } finally {
-    await rm(repo, { recursive: true, force: true });
-  }
+  });
 });
 
 test("non-ASCII documentation paths stay unquoted and classify as docs-only", async () => {
-  const repo = await mkdtemp(join(tmpdir(), "ldap-axi-selective-utf8-"));
-  try {
-    const git = (args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: "pipe" });
-    git(["init"]);
-    git(["config", "user.email", "test@example.test"]);
-    git(["config", "user.name", "Test"]);
+  await withTempGitRepo("ldap-axi-selective-utf8-", async (repo, git) => {
     await mkdir(join(repo, "docs"), { recursive: true });
     await writeFile(join(repo, "docs/base.md"), "base\n");
     git(["add", "docs/base.md"]);
-    git(["commit", "-m", "init"]);
+    git(["commit", "--no-verify", "--no-gpg-sign", "-m", "init"]);
     const baseSha = git(["rev-parse", "HEAD"]).trim();
 
     await writeFile(join(repo, "docs/café.md"), "tracked non-ascii\n");
     git(["add", "docs/café.md"]);
-    git(["commit", "-m", "add non-ascii doc"]);
+    git(["commit", "--no-verify", "--no-gpg-sign", "-m", "add non-ascii doc"]);
     await writeFile(join(repo, "docs/naïve.md"), "untracked non-ascii\n");
 
     const changed = collectChangedFiles(baseSha, repo);
@@ -211,9 +233,7 @@ test("non-ASCII documentation paths stay unquoted and classify as docs-only", as
     const plan = planSelectiveRun(changed, graph);
     assert.equal(plan.mode, "docs-only");
     assert.deepEqual(plan.tests, []);
-  } finally {
-    await rm(repo, { recursive: true, force: true });
-  }
+  });
 });
 
 test("direct edits to offline test files select those files and prepare package archives when needed", () => {
