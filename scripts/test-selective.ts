@@ -13,6 +13,7 @@ export const FULL_SUITE_FILES = new Set([
   "axi-credential.schema.json",
   "release-please-config.json",
   ".release-please-manifest.json",
+  "docs/configuration.md",
   "src/cli.ts",
   "src/cli-main.ts",
   "src/core.ts",
@@ -26,13 +27,24 @@ export const FULL_SUITE_FILES = new Set([
   "src/schema.ts",
   "src/secrets.ts",
   "src/private-file.ts",
-  "src/directory/client.ts",
-  "src/directory/errors.ts",
+  "src/directory/attributes.ts",
   "src/directory/auth.ts",
+  "src/directory/client.ts",
+  "src/directory/dn.ts",
+  "src/directory/errors.ts",
   "src/directory/escape.ts",
   "src/directory/gssapi.ts",
+  "src/directory/guid.ts",
   "src/directory/identity.ts",
+  "src/directory/membership.ts",
   "src/directory/policy.ts",
+  "src/directory/protected-stream.ts",
+  "src/directory/sasl.ts",
+  "src/directory/sasl-wire.ts",
+  "src/directory/sid.ts",
+  "src/directory/time.ts",
+  "src/directory/trace.ts",
+  "src/directory/uac.ts",
   "src/directory/walk.ts",
 ]);
 
@@ -53,10 +65,6 @@ const DOC_FILES = new Set([
   "CHANGELOG.md",
   "LICENSE",
 ]);
-
-const DOC_FIXTURE_TESTS: Record<string, string[]> = {
-  "docs/configuration.md": ["test/offline/readme.test.ts"],
-};
 
 const GENERATED_GUIDANCE_FILES: Record<string, string[]> = {
   "skills/ldap-axi/SKILL.md": ["test/offline/package.test.ts", "test/offline/skill.test.ts"],
@@ -157,11 +165,13 @@ export function hasReadmeGeneratedRegionChanged(baseRef = "origin/main", rootDir
 
 export function isPureDocFile(filePath: string, readmeGeneratedChanged = true): boolean {
   const normalized = toPosix(filePath);
+  if (isFullSuiteFile(normalized)) return false;
   if (normalized === README_FILE) return !readmeGeneratedChanged;
-  if (normalized in DOC_FIXTURE_TESTS || normalized in GENERATED_GUIDANCE_FILES) return false;
+  if (normalized in GENERATED_GUIDANCE_FILES) return false;
   if (DOC_FILES.has(normalized)) return true;
   if (!normalized.endsWith(".md")) return false;
-  return normalized.startsWith("docs/")
+  return !normalized.includes("/")
+    || normalized.startsWith("docs/")
     || normalized.startsWith("skills/")
     || normalized.startsWith(".agents/");
 }
@@ -311,11 +321,6 @@ export function planSelectiveRun(
 
   for (const file of normalized) {
     if (isPureDocFile(file, readmeGeneratedChanged)) continue;
-
-    if (file in DOC_FIXTURE_TESTS) {
-      for (const testFile of DOC_FIXTURE_TESTS[file]) selectedTests.add(testFile);
-      continue;
-    }
 
     if (file in GENERATED_GUIDANCE_FILES) {
       for (const testFile of GENERATED_GUIDANCE_FILES[file]) selectedTests.add(testFile);

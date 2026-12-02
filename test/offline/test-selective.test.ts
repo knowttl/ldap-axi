@@ -72,6 +72,8 @@ test("prose-only documentation diffs skip tests", () => {
   for (const files of [
     ["docs/safety.md"],
     ["docs/kerberos.md"],
+    ["DESIGN.md"],
+    ["DESIGN.md", "docs/safety.md"],
     ["AGENTS.md"],
     ["CONTRIBUTING.md"],
     ["SECURITY.md", "CHANGELOG.md", "LICENSE"],
@@ -120,37 +122,39 @@ test("checked generated guidance artifacts run skill check and matching tests", 
   }
 });
 
-test("fixture-bearing Markdown takes precedence over docs-only and selects its test suite", () => {
+test("fixture-bearing Markdown takes precedence over docs-only and falls back to the full suite", () => {
   const plan = planSelectiveRun(["docs/configuration.md"], staticGraph);
-  assert.equal(plan.mode, "selective");
-  assert.deepEqual(plan.tests, ["test/offline/readme.test.ts"]);
+  assert.equal(plan.mode, "full");
+  assert.deepEqual(plan.tests, staticGraph.allTests);
   assert.equal(plan.runBuild, true);
   assert.equal(plan.runLint, true);
+  assert.equal(plan.runPackagePrep, true);
+  assert.equal(plan.runSkillCheck, true);
 });
 
 test("dependency graph traverses src, test helpers, CLI consumers, architecture, and skill generator while excluding unrelated suites", async () => {
   const repo = await mkdtemp(join(tmpdir(), "ldap-axi-selective-graph-"));
   try {
-    await mkdir(join(repo, "src/directory"), { recursive: true });
+    await mkdir(join(repo, "src"), { recursive: true });
     await mkdir(join(repo, "test/support"), { recursive: true });
     await mkdir(join(repo, "test/offline"), { recursive: true });
     await mkdir(join(repo, "scripts"), { recursive: true });
 
-    await writeFile(join(repo, "src/directory/dn.ts"), "export const dn = 1;\n");
-    await writeFile(join(repo, "src/directory/guid.ts"), "export const guid = 2;\n");
-    await writeFile(join(repo, "src/directory/trace.ts"), "export const trace = 3;\n");
-    await writeFile(join(repo, "src/directory/sasl.ts"), "export const sasl = 4;\n");
+    await writeFile(join(repo, "src/feature-a.ts"), "export const a = 1;\n");
+    await writeFile(join(repo, "src/feature-b.ts"), "export const b = 2;\n");
+    await writeFile(join(repo, "src/feature-c.ts"), "export const c = 3;\n");
+    await writeFile(join(repo, "src/feature-d.ts"), "export const d = 4;\n");
     await writeFile(join(repo, "src/skill.ts"), "export const skill = 5;\n");
     await writeFile(join(repo, "src/setup.ts"), "export const setup = 6;\n");
     await writeFile(join(repo, "src/cli.ts"), [
-      'import { dn } from "./directory/dn.js";',
+      'import { a } from "./feature-a.js";',
       'import { setup } from "./setup.js";',
-      "export const cli = dn + setup;",
+      "export const cli = a + setup;",
       "",
     ].join("\n"));
     await writeFile(join(repo, "test/support/fixtures.ts"), [
-      'import { guid } from "../../src/directory/guid.js";',
-      "export const fixture = guid;",
+      'import { b } from "../../src/feature-b.js";',
+      "export const fixture = b;",
       "",
     ].join("\n"));
     await writeFile(join(repo, "scripts/generate-skill.ts"), [
@@ -160,45 +164,45 @@ test("dependency graph traverses src, test helpers, CLI consumers, architecture,
       "",
     ].join("\n"));
     await writeFile(join(repo, "test/offline/architecture.test.ts"), "export const arch = true;\n");
-    await writeFile(join(repo, "test/offline/dn.test.ts"), 'import { dn } from "../../src/directory/dn.js";\nvoid dn;\n');
-    await writeFile(join(repo, "test/offline/guid.test.ts"), 'import { guid } from "../../src/directory/guid.js";\nvoid guid;\n');
-    await writeFile(join(repo, "test/offline/identity.test.ts"), 'import { fixture } from "../support/fixtures.js";\nvoid fixture;\n');
-    await writeFile(join(repo, "test/offline/trace.test.ts"), 'import { trace } from "../../src/directory/trace.js";\nvoid trace;\n');
-    await writeFile(join(repo, "test/offline/sasl.test.ts"), 'import { sasl } from "../../src/directory/sasl.js";\nvoid sasl;\n');
+    await writeFile(join(repo, "test/offline/feature-a.test.ts"), 'import { a } from "../../src/feature-a.js";\nvoid a;\n');
+    await writeFile(join(repo, "test/offline/feature-b.test.ts"), 'import { b } from "../../src/feature-b.js";\nvoid b;\n');
+    await writeFile(join(repo, "test/offline/helper-consumer.test.ts"), 'import { fixture } from "../support/fixtures.js";\nvoid fixture;\n');
+    await writeFile(join(repo, "test/offline/feature-c.test.ts"), 'import { c } from "../../src/feature-c.js";\nvoid c;\n');
+    await writeFile(join(repo, "test/offline/feature-d.test.ts"), 'import { d } from "../../src/feature-d.js";\nvoid d;\n');
     await writeFile(join(repo, "test/offline/skill.test.ts"), 'import { skill } from "../../src/skill.js";\nvoid skill;\n');
     await writeFile(join(repo, "test/offline/setup.test.ts"), 'import { setup } from "../../src/setup.js";\nvoid setup;\n');
     await writeFile(join(repo, "test/offline/package.test.ts"), 'const bin = "dist/src/cli.js";\nvoid bin;\n');
 
     const fixtureGraph = buildDependencyGraph(repo);
 
-    const dnPlan = planSelectiveRun(["src/directory/dn.ts"], fixtureGraph);
-    assert.equal(dnPlan.mode, "selective");
-    assert.deepEqual(dnPlan.tests, [
+    const featureAPlan = planSelectiveRun(["src/feature-a.ts"], fixtureGraph);
+    assert.equal(featureAPlan.mode, "selective");
+    assert.deepEqual(featureAPlan.tests, [
       "test/offline/architecture.test.ts",
-      "test/offline/dn.test.ts",
+      "test/offline/feature-a.test.ts",
       "test/offline/package.test.ts",
     ]);
-    assert.equal(dnPlan.runPackagePrep, true);
-    assert.equal(dnPlan.runSkillCheck, true);
+    assert.equal(featureAPlan.runPackagePrep, true);
+    assert.equal(featureAPlan.runSkillCheck, true);
 
-    const guidPlan = planSelectiveRun(["src/directory/guid.ts"], fixtureGraph);
-    assert.equal(guidPlan.mode, "selective");
-    assert.deepEqual(guidPlan.tests, [
+    const featureBPlan = planSelectiveRun(["src/feature-b.ts"], fixtureGraph);
+    assert.equal(featureBPlan.mode, "selective");
+    assert.deepEqual(featureBPlan.tests, [
       "test/offline/architecture.test.ts",
-      "test/offline/guid.test.ts",
-      "test/offline/identity.test.ts",
+      "test/offline/feature-b.test.ts",
+      "test/offline/helper-consumer.test.ts",
     ]);
-    assert.equal(guidPlan.runPackagePrep, false);
-    assert.equal(guidPlan.runSkillCheck, false);
+    assert.equal(featureBPlan.runPackagePrep, false);
+    assert.equal(featureBPlan.runSkillCheck, false);
 
-    const tracePlan = planSelectiveRun(["src/directory/trace.ts"], fixtureGraph);
-    assert.equal(tracePlan.mode, "selective");
-    assert.deepEqual(tracePlan.tests, [
+    const featureCPlan = planSelectiveRun(["src/feature-c.ts"], fixtureGraph);
+    assert.equal(featureCPlan.mode, "selective");
+    assert.deepEqual(featureCPlan.tests, [
       "test/offline/architecture.test.ts",
-      "test/offline/trace.test.ts",
+      "test/offline/feature-c.test.ts",
     ]);
-    assert.ok(!tracePlan.tests.includes("test/offline/dn.test.ts"));
-    assert.ok(!tracePlan.tests.includes("test/offline/sasl.test.ts"));
+    assert.ok(!featureCPlan.tests.includes("test/offline/feature-a.test.ts"));
+    assert.ok(!featureCPlan.tests.includes("test/offline/feature-d.test.ts"));
 
     const skillPlan = planSelectiveRun(["src/skill.ts"], fixtureGraph);
     assert.equal(skillPlan.mode, "selective");
@@ -236,14 +240,27 @@ test("every explicit shared or core file and prefix falls back to the full suite
     "src/schema.ts",
     "src/secrets.ts",
     "src/private-file.ts",
+    "docs/configuration.md",
+    "src/directory/attributes.ts",
     "src/directory/client.ts",
+    "src/directory/dn.ts",
     "src/directory/escape.ts",
+    "src/directory/guid.ts",
     "src/directory/identity.ts",
+    "src/directory/membership.ts",
     "src/directory/policy.ts",
+    "src/directory/protected-stream.ts",
+    "src/directory/sasl.ts",
+    "src/directory/sasl-wire.ts",
+    "src/directory/sid.ts",
+    "src/directory/time.ts",
+    "src/directory/trace.ts",
+    "src/directory/uac.ts",
     "src/directory/walk.ts",
     "test/support/fixtures.ts",
     "test/local-directory/openldap/seed.ldif",
     "test/local-directory/openldap/Dockerfile",
+    "vendor/kerberos/UPSTREAM.md",
     "scripts/generate-skill.ts",
   ]) {
     const plan = planSelectiveRun([file], staticGraph);
