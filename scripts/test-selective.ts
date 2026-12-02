@@ -30,6 +30,8 @@ export const FULL_SUITE_FILES = new Set([
   "src/directory/errors.ts",
   "src/directory/auth.ts",
   "src/directory/gssapi.ts",
+  "src/directory/policy.ts",
+  "src/directory/walk.ts",
 ]);
 
 export const FULL_SUITE_PREFIXES = [
@@ -42,7 +44,6 @@ export const FULL_SUITE_PREFIXES = [
 ];
 
 const DOC_FILES = new Set([
-  "README.md",
   "AGENTS.md",
   "CLAUDE.md",
   "CONTRIBUTING.md",
@@ -53,6 +54,13 @@ const DOC_FILES = new Set([
 
 const DOC_FIXTURE_TESTS: Record<string, string[]> = {
   "docs/configuration.md": ["test/offline/readme.test.ts"],
+};
+
+const GENERATED_GUIDANCE_FILES: Record<string, string[]> = {
+  "skills/ldap-axi/SKILL.md": ["test/offline/skill.test.ts"],
+  ".agents/skills/axi/SKILL.md": ["test/offline/skill.test.ts"],
+  "docs/commands.md": [],
+  "README.md": [],
 };
 
 const ARCHITECTURE_TEST_FILE = "test/offline/architecture.test.ts";
@@ -95,7 +103,7 @@ function walkTsFiles(rootDir: string, relDir: string): string[] {
 
 export function isPureDocFile(filePath: string): boolean {
   const normalized = toPosix(filePath);
-  if (normalized in DOC_FIXTURE_TESTS) return false;
+  if (normalized in DOC_FIXTURE_TESTS || normalized in GENERATED_GUIDANCE_FILES) return false;
   if (DOC_FILES.has(normalized)) return true;
   if (!normalized.endsWith(".md")) return false;
   return normalized.startsWith("docs/")
@@ -112,6 +120,9 @@ export function isFullSuiteFile(filePath: string): boolean {
 export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
   const srcFiles = walkTsFiles(rootDir, "src");
   const allTests = walkTsFiles(rootDir, "test/offline").filter(file => file.endsWith(".test.ts"));
+  const supportFiles = existsSync(resolve(rootDir, "test/support"))
+    ? walkTsFiles(rootDir, "test/support")
+    : [];
   const reverseImports = new Map<string, Set<string>>();
 
   const addEdge = (target: string, dependent: string) => {
@@ -123,7 +134,7 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
     set.add(dependent);
   };
 
-  const scanTargets = [...srcFiles, ...allTests];
+  const scanTargets = [...srcFiles, ...supportFiles, ...allTests];
   if (existsSync(resolve(rootDir, SKILL_GENERATOR_FILE))) {
     scanTargets.push(SKILL_GENERATOR_FILE);
   }
@@ -140,7 +151,7 @@ export function buildDependencyGraph(rootDir = process.cwd()): DependencyGraph {
       const resolvedPath = toPosix(
         relative(rootDir, resolve(rootDir, dirname(file), specifier)),
       ).replace(/^dist\/src\//, "src/").replace(/\.js$/, ".ts");
-      if (!resolvedPath.startsWith("src/")) continue;
+      if (!resolvedPath.startsWith("src/") && !resolvedPath.startsWith("test/support/")) continue;
       addEdge(resolvedPath, file);
     }
 
@@ -243,6 +254,12 @@ export function planSelectiveRun(changedFiles: string[], graph: DependencyGraph)
 
     if (file in DOC_FIXTURE_TESTS) {
       for (const testFile of DOC_FIXTURE_TESTS[file]) selectedTests.add(testFile);
+      continue;
+    }
+
+    if (file in GENERATED_GUIDANCE_FILES) {
+      for (const testFile of GENERATED_GUIDANCE_FILES[file]) selectedTests.add(testFile);
+      runSkillCheck = true;
       continue;
     }
 

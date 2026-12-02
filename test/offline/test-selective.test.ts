@@ -48,12 +48,13 @@ test("empty diff skips build, lint, and tests", () => {
   assert.equal(plan.runLint, false);
 });
 
-test("prose-only documentation diffs including README, docs guides, and skill markdown skip tests", () => {
+test("prose-only documentation diffs skip tests", () => {
   for (const files of [
-    ["README.md"],
-    ["docs/commands.md"],
-    ["skills/ldap-axi/SKILL.md"],
-    [".agents/skills/axi/SKILL.md"],
+    ["docs/safety.md"],
+    ["docs/kerberos.md"],
+    ["AGENTS.md"],
+    ["CONTRIBUTING.md"],
+    ["SECURITY.md", "CHANGELOG.md", "LICENSE"],
     ["docs/safety.md", "docs/kerberos.md", "AGENTS.md", "CONTRIBUTING.md"],
   ]) {
     const plan = planSelectiveRun(files, graph);
@@ -62,6 +63,24 @@ test("prose-only documentation diffs including README, docs guides, and skill ma
     assert.equal(plan.runBuild, false, files.join(", "));
     assert.equal(plan.runLint, false, files.join(", "));
     assert.equal(plan.runSkillCheck, false, files.join(", "));
+  }
+});
+
+test("checked generated guidance artifacts run skill check and matching tests", () => {
+  for (const file of ["skills/ldap-axi/SKILL.md", ".agents/skills/axi/SKILL.md"]) {
+    const plan = planSelectiveRun([file], graph);
+    assert.equal(plan.mode, "selective", file);
+    assert.deepEqual(plan.tests, ["test/offline/skill.test.ts"], file);
+    assert.equal(plan.runBuild, true, file);
+    assert.equal(plan.runSkillCheck, true, file);
+  }
+
+  for (const file of ["docs/commands.md", "README.md"]) {
+    const plan = planSelectiveRun([file], graph);
+    assert.equal(plan.mode, "selective", file);
+    assert.deepEqual(plan.tests, [], file);
+    assert.equal(plan.runBuild, true, file);
+    assert.equal(plan.runSkillCheck, true, file);
   }
 });
 
@@ -117,6 +136,14 @@ test("leaf source changes preserve eager CLI and architecture edges while skippi
   assert.ok(setupPlan.tests.includes("test/offline/package.test.ts"));
   assert.ok(!setupPlan.tests.includes("test/offline/dn.test.ts"));
 
+  const guidPlan = planSelectiveRun(["src/directory/guid.ts"], graph);
+  assert.equal(guidPlan.mode, "selective");
+  assert.ok(guidPlan.tests.includes("test/offline/architecture.test.ts"));
+  assert.ok(guidPlan.tests.includes("test/offline/ad-decode.test.ts"));
+  assert.ok(guidPlan.tests.includes("test/offline/identity.test.ts"));
+  assert.ok(!guidPlan.tests.includes("test/offline/client-gssapi.test.ts"));
+  assert.ok(!guidPlan.tests.includes("test/offline/sasl.test.ts"));
+
   const tracePlan = planSelectiveRun(["src/directory/trace.ts"], graph);
   assert.equal(tracePlan.mode, "selective");
   assert.ok(tracePlan.tests.includes("test/offline/architecture.test.ts"));
@@ -160,6 +187,8 @@ test("every explicit shared or core file and prefix falls back to the full suite
     "src/secrets.ts",
     "src/private-file.ts",
     "src/directory/client.ts",
+    "src/directory/policy.ts",
+    "src/directory/walk.ts",
     "test/support/fixtures.ts",
     "test/local-directory/openldap/seed.ldif",
     "test/local-directory/openldap/Dockerfile",
