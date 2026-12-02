@@ -29,7 +29,9 @@ export const FULL_SUITE_FILES = new Set([
   "src/directory/client.ts",
   "src/directory/errors.ts",
   "src/directory/auth.ts",
+  "src/directory/escape.ts",
   "src/directory/gssapi.ts",
+  "src/directory/identity.ts",
   "src/directory/policy.ts",
   "src/directory/walk.ts",
 ]);
@@ -57,11 +59,16 @@ const DOC_FIXTURE_TESTS: Record<string, string[]> = {
 };
 
 const GENERATED_GUIDANCE_FILES: Record<string, string[]> = {
-  "skills/ldap-axi/SKILL.md": ["test/offline/skill.test.ts"],
+  "skills/ldap-axi/SKILL.md": ["test/offline/package.test.ts", "test/offline/skill.test.ts"],
   ".agents/skills/axi/SKILL.md": ["test/offline/skill.test.ts"],
   "docs/commands.md": [],
   "README.md": [],
 };
+
+const README_FILE = "README.md";
+const README_BEGIN_MARKER = "<!-- BEGIN GENERATED COMMANDS -->";
+const README_END_MARKER = "<!-- END GENERATED COMMANDS -->";
+const README_GENERATED_REGION = /<!-- BEGIN GENERATED COMMANDS -->[\s\S]*?<!-- END GENERATED COMMANDS -->/;
 
 const ARCHITECTURE_TEST_FILE = "test/offline/architecture.test.ts";
 const SKILL_GENERATOR_FILE = "scripts/generate-skill.ts";
@@ -83,6 +90,10 @@ export interface SelectivePlan {
   runSkillCheck: boolean;
 }
 
+export interface SelectivePlanOptions {
+  readmeGeneratedChanged?: boolean;
+}
+
 function toPosix(filePath: string): string {
   return filePath.replaceAll("\\", "/").replace(/^\.\//, "");
 }
@@ -101,8 +112,52 @@ function walkTsFiles(rootDir: string, relDir: string): string[] {
   return results.sort();
 }
 
-export function isPureDocFile(filePath: string): boolean {
+function countOccurrences(text: string, needle: string): number {
+  let count = 0;
+  let offset = 0;
+  for (;;) {
+    const index = text.indexOf(needle, offset);
+    if (index === -1) return count;
+    count += 1;
+    offset = index + needle.length;
+  }
+}
+
+export function extractReadmeGeneratedRegion(content: string): string | null {
+  const normalized = content.replaceAll("\r\n", "\n");
+  if (countOccurrences(normalized, README_BEGIN_MARKER) !== 1) return null;
+  if (countOccurrences(normalized, README_END_MARKER) !== 1) return null;
+  const match = normalized.match(README_GENERATED_REGION);
+  return match ? match[0] : null;
+}
+
+export function hasReadmeGeneratedRegionChanged(baseRef = "origin/main", rootDir = process.cwd()): boolean {
+  const currentPath = resolve(rootDir, README_FILE);
+  if (!existsSync(currentPath)) return true;
+  try {
+    const mergeBase = execFileSync("git", ["merge-base", baseRef, "HEAD"], {
+      cwd: rootDir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+    const baseContent = execFileSync("git", ["show", `${mergeBase}:${README_FILE}`], {
+      cwd: rootDir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const currentContent = readFileSync(currentPath, "utf8");
+    const baseRegion = extractReadmeGeneratedRegion(baseContent);
+    const currentRegion = extractReadmeGeneratedRegion(currentContent);
+    if (baseRegion === null || currentRegion === null) return true;
+    return baseRegion !== currentRegion;
+  } catch {
+    return true;
+  }
+}
+
+export function isPureDocFile(filePath: string, readmeGeneratedChanged = true): boolean {
   const normalized = toPosix(filePath);
+  if (normalized === README_FILE) return !readmeGeneratedChanged;
   if (normalized in DOC_FIXTURE_TESTS || normalized in GENERATED_GUIDANCE_FILES) return false;
   if (DOC_FILES.has(normalized)) return true;
   if (!normalized.endsWith(".md")) return false;
@@ -198,9 +253,14 @@ function collectAffected(startFile: string, graph: DependencyGraph): { tests: st
   return { tests: [...tests].sort(), runSkillCheck };
 }
 
-export function planSelectiveRun(changedFiles: string[], graph: DependencyGraph): SelectivePlan {
+export function planSelectiveRun(
+  changedFiles: string[],
+  graph: DependencyGraph,
+  options: SelectivePlanOptions = {},
+): SelectivePlan {
   const normalized = [...new Set(changedFiles.map(toPosix).filter(Boolean))].sort();
   const totalTests = graph.allTests.length;
+  const readmeGeneratedChanged = options.readmeGeneratedChanged ?? true;
 
   if (normalized.length === 0) {
     return {
@@ -216,7 +276,7 @@ export function planSelectiveRun(changedFiles: string[], graph: DependencyGraph)
     };
   }
 
-  if (normalized.every(isPureDocFile)) {
+  if (normalized.every(file => isPureDocFile(file, readmeGeneratedChanged))) {
     return {
       mode: "docs-only",
       reason: `docs-only diff (${normalized.length} file${normalized.length === 1 ? "" : "s"})`,
@@ -250,7 +310,7 @@ export function planSelectiveRun(changedFiles: string[], graph: DependencyGraph)
   let runSkillCheck = false;
 
   for (const file of normalized) {
-    if (isPureDocFile(file)) continue;
+    if (isPureDocFile(file, readmeGeneratedChanged)) continue;
 
     if (file in DOC_FIXTURE_TESTS) {
       for (const testFile of DOC_FIXTURE_TESTS[file]) selectedTests.add(testFile);
@@ -385,6 +445,9 @@ function main(): void {
   const rootDir = process.cwd();
   const graph = buildDependencyGraph(rootDir);
   const changedFiles = collectChangedFiles(baseRef, rootDir);
+  const readmeGeneratedChanged = changedFiles !== null && changedFiles.includes(README_FILE)
+    ? hasReadmeGeneratedRegionChanged(baseRef, rootDir)
+    : false;
   const plan: SelectivePlan = changedFiles === null
     ? {
         mode: "full",
@@ -397,7 +460,7 @@ function main(): void {
         runPackagePrep: true,
         runSkillCheck: true,
       }
-    : planSelectiveRun(changedFiles, graph);
+    : planSelectiveRun(changedFiles, graph, { readmeGeneratedChanged });
 
   console.log(`selective: mode=${plan.mode} (${plan.reason})`);
   if (plan.mode === "selective" && plan.tests.length > 0) {
