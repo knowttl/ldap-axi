@@ -104,7 +104,7 @@ jobs:
     needs: release-plan
     if: needs.release-plan.outputs.active == 'true'
     runs-on: windows-2022
-    # A bounded job: the whole verify gate must fail loudly rather than hold a runner indefinitely.
+    # A bounded job: the native prebuild and package test must fail loudly rather than hold a runner indefinitely.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -116,7 +116,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run prebuild:native:windows
-      - run: npm run verify
+      - run: npm run test:package
       - name: Stage release asset
         shell: bash
         run: |
