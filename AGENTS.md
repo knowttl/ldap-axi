@@ -204,7 +204,7 @@ reviewing any CLI behavior here.
 
 ## GitHub Actions boundary
 
-The native prebuild workflow may build and behavior-test the Linux glibc x64 and Windows x64 provider artifacts, run `npm run verify` on the Windows runner, attest tagged artifacts, and attach them to the matching GitHub release.
+The native prebuild workflow may build and behavior-test the Linux glibc x64 and Windows x64 provider artifacts with `npm run test:package`, attest tagged artifacts, and attach them to the matching GitHub release.
 The local-directory workflow runs `docs/design/v1.md` §18.4's suites from a manual workflow dispatch only.
 Neither may ever receive directory credentials or run live-directory tests.
 Only these workflows and the release-please workflow, which opens version pull requests on `main` and explicitly calls the native release workflow after creating a draft and tag, are authorized, and the architecture lint enforces that list.
