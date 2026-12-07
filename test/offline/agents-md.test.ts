@@ -1,27 +1,28 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-
-const MAX_LINES = 25;
-const MAX_BYTES = 4096;
-
-const forbidden: Array<[string, RegExp]> = [
-  ["pasted bstack Non-negotiables", /non-negotiables/i],
-  ["canonical test-quality block", /test[- ]quality/i],
-  ["tests-are-never-required-first line", /tests?\s+(are|is)\s+never\s+required\s+first/i],
-  ["tests-after rule", /tests?\s+(may|can|should)\s+(be\s+)?(written|added)\s+after/i],
-];
+import { conflicts, lineCount, MAX_BYTES, MAX_LINES } from "../support/agents-rules.js";
 
 test("AGENTS.md stays under the line and byte budget", async () => {
   const bytes = await readFile("AGENTS.md");
-  const lines = bytes.toString("utf8").split("\n").length;
+  const lines = lineCount(bytes.toString("utf8"));
   assert.ok(lines < MAX_LINES, `AGENTS.md has ${lines} lines, budget is under ${MAX_LINES}`);
   assert.ok(bytes.length < MAX_BYTES, `AGENTS.md has ${bytes.length} bytes, budget is under ${MAX_BYTES}`);
 });
 
 test("AGENTS.md holds no pasted bstack block or tests-after rule", async () => {
-  const text = await readFile("AGENTS.md", "utf8");
-  for (const [name, pattern] of forbidden) {
-    assert.doesNotMatch(text, pattern, `AGENTS.md contains a ${name}`);
-  }
+  assert.deepEqual(conflicts(await readFile("AGENTS.md", "utf8")), []);
+});
+
+test("CONTRIBUTING.md holds no tests-first conflict or pasted bstack block", async () => {
+  assert.deepEqual(conflicts(await readFile("CONTRIBUTING.md", "utf8")), []);
+});
+
+test("line budget counts a terminating newline once", () => {
+  const text = `${Array.from({ length: 24 }, (_, index) => `- rule ${index}`).join("\n")}\n`;
+  assert.equal(lineCount(text), 24);
+});
+
+test("a short test quality pointer is not a pasted block", () => {
+  assert.deepEqual(conflicts("- Test quality: use the bstack verification skill.\n"), []);
 });
