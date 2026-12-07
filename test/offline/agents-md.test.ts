@@ -127,3 +127,7 @@ test("the root AGENTS.md keeps its pointer lines", async () => {
   assert.ok(text.includes("Read the canonical test-quality rules in the verification skill."));
   assert.ok(text.includes("Follow the bstack Non-negotiables in /bstack-mode."));
 });
+
+test("CONTRIBUTING.md does not require failing-first tests for every change", async () => {
+  assert.ok(!(await readFile("CONTRIBUTING.md", "utf8")).includes("failing-first"));
+});

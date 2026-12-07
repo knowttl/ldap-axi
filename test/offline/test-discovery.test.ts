@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -22,7 +22,7 @@ test("a nested test file inside a helper folder is reported", async () => {
   }
 });
 
-for (const file of ["scratch.node.ts", "support/scratch.node.ts", "support/scratch.spec.ts", "support/scratch.test.ts", "fixtures/scratch.node.ts", "scratch.test.ts", "offline/scratch.spec.ts", "offline/deep/scratch.test.ts"]) {
+for (const file of ["scratch.node.ts", "support/scratch.node.ts", "support/scratch.spec.ts", "support/scratch.test.ts", "fixtures/scratch.node.ts", "offline/scratch.spec.ts", "offline/scratch.test.tsx", "offline/scratch.test.mts", "offline/deep/scratch.spec.ts"]) {
   test(`test/${file} is reported by name`, async () => {
     const root = await mkdtemp(join(tmpdir(), "ldap-axi-discovery-"));
     try {
@@ -36,6 +36,24 @@ for (const file of ["scratch.node.ts", "support/scratch.node.ts", "support/scrat
     }
   });
 }
+
+for (const file of ["scratch.test.ts", "offline/ok.test.ts", "offline/deep/scratch.test.ts"]) {
+  test(`test/${file} is run by the recursive discovery glob and is not reported`, async () => {
+    const root = await mkdtemp(join(tmpdir(), "ldap-axi-discovery-"));
+    try {
+      await mkdir(join(root, "test", "offline", "deep"), { recursive: true });
+      await writeFile(join(root, "test", file), "");
+      assert.deepEqual(await undiscoveredTests(root), []);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+}
+
+test("the npm test script quotes its glob so every shell expands it recursively", async () => {
+  const scripts = JSON.parse(await readFile("package.json", "utf8")).scripts as Record<string, string>;
+  assert.ok(scripts.test?.includes('"dist/test/**/*.test.js"'));
+});
 
 test("a runnable test and a plain helper are not reported", async () => {
   const root = await mkdtemp(join(tmpdir(), "ldap-axi-discovery-"));
