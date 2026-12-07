@@ -76,3 +76,28 @@ test("a dash in a new markdown file fails the repository scan", async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("a new comment added to a baselined file fails the repository scan", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ldap-axi-style-"));
+  try {
+    await mkdir(join(root, "src"), { recursive: true });
+    await writeFile(join(root, "src", "core.ts"), "// brand new note\nexport const a = 1;\n");
+    const found = await repoStyleProblems(root);
+    assert.ok(found.length >= 1);
+    assert.ok(found.every(problem => problem.includes("src/core.ts")));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a baselined file that dropped its comments reports a stale baseline", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ldap-axi-style-"));
+  try {
+    await mkdir(join(root, "src"), { recursive: true });
+    await writeFile(join(root, "src", "core.ts"), "export const a = 1;\n");
+    const found = await repoStyleProblems(root);
+    assert.ok(found.some(problem => problem.includes("src/core.ts") && problem.includes("stale baseline")));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
