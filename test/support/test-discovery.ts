@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises";
 import { join, posix } from "node:path";
 
 const HELPER_DIRECTORIES = ["test/support", "test/fixtures", "test/local-directory/openldap"];
-const TEST_NAMED = /\.test\.[^/]+$/;
+const TEST_NAMED = /\.(test|spec|node)\.[^/]+$/;
 const SOURCE_FILE = /\.(ts|mts|cts|js|mjs|cjs)$/;
 const RUNNABLE = /^test\/[^/]+\/[^/]+\.test\.ts$/;
 
@@ -16,7 +16,7 @@ async function sourceFiles(root: string, directory: string): Promise<string[]> {
     const path = posix.join(directory, entry.name);
     if (entry.isDirectory()) {
       found.push(...(await sourceFiles(root, path)));
-    } else if (SOURCE_FILE.test(entry.name) && (!inHelper(path) || TEST_NAMED.test(entry.name))) {
+    } else if (inHelper(path) ? TEST_NAMED.test(entry.name) : SOURCE_FILE.test(entry.name) && !RUNNABLE.test(path)) {
       found.push(path);
     }
   }
@@ -24,5 +24,5 @@ async function sourceFiles(root: string, directory: string): Promise<string[]> {
 }
 
 export async function undiscoveredTests(root: string): Promise<string[]> {
-  return (await sourceFiles(root, "test")).filter(file => !RUNNABLE.test(file));
+  return sourceFiles(root, "test");
 }

@@ -6,6 +6,7 @@
 - Sharp edges, decoding traps, credential rules, cross-platform rules and the CI boundary are in `docs/agent-notes.md`; read it before touching `src/`.
 - Secrets never go through `argv`, and no real directory content belongs in this repo.
 - Build agent-facing output to the `axi` skill.
-- For failing-first tests and verification, use the bstack `verification` skill; for routing, use the `bstack-mode` skill.
+- Read the canonical test-quality rules in the verification skill.
+- Follow the bstack Non-negotiables in /bstack-mode.
 - Full local check: `npm run verify`; test suite only: `npm test`.
 - No comments in code; no em or en dashes.

@@ -28,16 +28,15 @@ export function lineCount(text: string): number {
 }
 
 export function rulesProblems(path: string, text: string, root: boolean): string[] {
-  const lines = text.split("\n");
   const problems: string[] = [];
-  const titled = lines.filter(line => TITLES.some(title => line.includes(title))).length;
-  if (titled >= 2) problems.push(`${path}: ${titled} lines hold bstack Non-negotiable titles`);
+  const titled = TITLES.filter(title => text.includes(title)).length;
+  if (titled >= 2) problems.push(`${path}: ${titled} bstack Non-negotiable titles pasted`);
   for (const forbidden of FORBIDDEN_LINES) {
-    if (lines.some(line => line.includes(forbidden))) problems.push(`${path}: holds the forbidden line "${forbidden}"`);
+    if (text.includes(forbidden)) problems.push(`${path}: holds the forbidden line "${forbidden}"`);
   }
   const quality = QUALITY_SENTENCES.filter(sentence => text.includes(sentence)).length;
   if (quality >= 2) problems.push(`${path}: ${quality} pasted test-quality rule sentences`);
-  if (lines.some(line => line.includes(MARKER))) problems.push(`${path}: holds the canonical test-quality rules marker`);
+  if (text.includes(MARKER)) problems.push(`${path}: holds the canonical test-quality rules marker`);
   if (root) {
     const bytes = Buffer.byteLength(text, "utf8");
     const count = lineCount(text);
