@@ -5,8 +5,8 @@ import { join } from "node:path";
 import test from "node:test";
 import { commentProblems, dashProblems, repoStyleProblems } from "../support/style-rules.js";
 
-const EM = "—";
-const EN = "–";
+const EM = String.fromCharCode(0x2014);
+const EN = String.fromCharCode(0x2013);
 
 test("the repository has no comments outside the baseline and no em or en dashes", async () => {
   assert.deepEqual(await repoStyleProblems("."), []);

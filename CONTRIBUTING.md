@@ -35,7 +35,7 @@ Keep changes focused and describe the problem, resulting behavior, and local val
 Read the [v1 design](docs/design/v1.md) before changing a command contract and update it with any surface change.
 Keep command and platform status in the [support matrix](docs/support-matrix.md).
 
-Write failing-first tests and verify against the real behaviour; see the bstack `verification` skill for test-quality rules.
+See the bstack `verification` skill for test-quality rules.
 
 v1 is strictly read-only and requires only directory read access.
 Preserve the sealed directory boundary, operation and OID allowlists, one-bind authentication contract, TLS verification, and fail-closed credential selection.
