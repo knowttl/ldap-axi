@@ -3,13 +3,34 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { commentProblems, dashProblems, repoStyleProblems } from "../support/style-rules.js";
+import { baselineProblems, commentProblems, dashProblems, missingBaselineFiles, repoStyleProblems } from "../support/style-rules.js";
 
 const EM = String.fromCharCode(0x2014);
 const EN = String.fromCharCode(0x2013);
 
 test("the repository has no comments outside the baseline and no em or en dashes", async () => {
   assert.deepEqual(await repoStyleProblems("."), []);
+});
+
+test("every baselined file still exists", async () => {
+  assert.deepEqual(await missingBaselineFiles("."), []);
+});
+
+test("a baseline entry for a missing file is reported", async () => {
+  const found = await missingBaselineFiles(".", { "src/does-not-exist.ts": ["// x"] });
+  assert.equal(found.length, 1);
+  assert.ok(found[0]?.includes("src/does-not-exist.ts"));
+});
+
+test("a comment line outside the baseline fails and a listed one passes", () => {
+  assert.deepEqual(baselineProblems("src/a.ts", "// kept\nexport const a = 1;\n", ["// kept"]), []);
+  assert.equal(baselineProblems("src/a.ts", "// kept\n// added\nexport const a = 1;\n", ["// kept"]).length, 1);
+});
+
+test("a baseline entry whose comment was removed fails until the baseline shrinks", () => {
+  const found = baselineProblems("src/a.ts", "export const a = 1;\n", ["// kept"]);
+  assert.equal(found.length, 1);
+  assert.ok(found[0]?.includes("stale baseline"));
 });
 
 test("an em dash fails and names the file", () => {

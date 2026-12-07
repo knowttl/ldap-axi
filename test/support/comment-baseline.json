@@ -1,0 +1,372 @@
+{
+  "scripts/architecture-check.ts": [
+    "// node --test exits 0 when --test-name-pattern matches nothing, so a stale name turns a required check into a vacuous pass."
+  ],
+  "scripts/live-smoke.ts": [
+    "// Fixed read-only live smoke sequence (docs/design/v1.md §19).",
+    "// It runs only with LDAP_AXI_LIVE=1, uses one authentication exchange per connected CLI invocation, and writes a",
+    "// redacted evidence file that records shapes and trace events, never directory content.",
+    "/** Records the key names and element counts a TOON document carries, and none of its values. */"
+  ],
+  "scripts/local-openldap.ts": [
+    "// Opt-in only. All credentials, tickets, CA keys and server data live in this",
+    "// invocation's Docker volume. Nothing reads or modifies host Kerberos state.",
+    "// Sharing only this invocation's LDAP network namespace makes localhost the",
+    "// actual ldap/localhost SPN and certificate identity, without host DNS edits."
+  ],
+  "scripts/native-release.mjs": [
+    "// Missing curated notes are expected; missing generated notes are an independent failure."
+  ],
+  "scripts/native-resolution.cjs": [
+    "/** Returns the recorded installation outcome, or undefined when native installation never ran. */"
+  ],
+  "src/auth.ts": [
+    "/**",
+    "* Reports the recorded outcome of native provider installation, which is the loader's source of truth",
+    "* (AGENTS.md, docs/design/v1.md §10.6). A missing file means installation never ran here.",
+    "*/",
+    "/**",
+    "* Reports the single authentication contract this invocation selected, offline when no directory is",
+    "* connected (docs/design/v1.md §10.7, §11). The SASL security layer is the one the exchange enforced:",
+    "* §10.7 derives it from the URL scheme and the bind fails rather than negotiating a weaker layer.",
+    "*/"
+  ],
+  "src/config.ts": [
+    "// Ambient auth needs no password; a non-secret flag may supply the endpoint.",
+    "// v1 remains read-only even when false; no write journal is needed."
+  ],
+  "src/core.ts": [
+    "/** A recognized flag that the current server's flavor cannot honor (docs/design/v1.md §12.2, §7.2). */"
+  ],
+  "src/directory/attributes.ts": [
+    "/** Only caller-owned attribute names may reach this boundary; decoder prose is never exposed. */"
+  ],
+  "src/directory/auth.ts": [
+    "/** True when --auth or a persisted/environment auth setting selected the mode. */",
+    "// NUL is deliberately rejected in a host-based service name.",
+    "/** Derives one host-based target and never canonicalizes or tries alternatives. */",
+    "/**",
+    "* D1 option C (§10.7): the URL scheme selects the transport, and the transport selects the layer.",
+    "* TLS already carries confidentiality and channel binding, so the SASL layer is none; plain LDAP has no",
+    "* other mechanism, so confidentiality is mandatory. Neither transport falls back to the other.",
+    "*/",
+    "/** Prepares the selected provider only after the transport has supplied any TLS channel binding. */",
+    "/** Runs only the exchange associated with a selected GSSAPI plan; it returns no transport primitive. */",
+    "/**",
+    "* Selects exactly one authentication and transport protection contract before any LDAP connection.",
+    "* Provider context establishment is deferred until a verified TLS socket can supply channel binding data.",
+    "*/"
+  ],
+  "src/directory/client.ts": [
+    "/** Selected before this function opens the LDAP client. */",
+    "/** Legacy inputs are accepted only to build an AuthPlan before connection. */",
+    "// searchPaginated yields plain `{ dn, ...attributes }` entries, exactly as searchPages below",
+    "// destructures them; reading an `attributes` property here fails against every real server.",
+    "// Composes independently-valid filter fragments under one top-level AND. Each fragment is",
+    "// validated to parse standalone first: FilterParser.parseString rejects unbalanced parens and",
+    "// rejects two sibling top-level filters (verified locally), so a fragment that parses on its own",
+    "// is exactly one self-contained (...) term and textual concatenation cannot let it escape its own",
+    "// parentheses or alter the surrounding structure (docs/design/v1.md §8.3).",
+    "/** A no-layer plan keeps the native socket; a protected plan never exposes it again. */",
+    "/** §10.7's sealed plaintext transport: no TLS, no channel binding, and a mandatory confidentiality layer. */",
+    "// A GSSAPI plan on ldap:// is §10.7's sealed transport: its confidentiality layer encrypts every post-bind",
+    "// PDU, so --insecure-plaintext stays the gate for anonymous and simple binds only.",
+    "// host keeps certificate identity checks correct for socket-based StartTLS without IP SNI."
+  ],
+  "src/directory/dn.ts": [
+    "// RFC 4514 (LDAP: String Representation of Distinguished Names) parser.",
+    "// This is the routing-boundary DN recognizer: a real recursive-descent parser over the grammar,",
+    "// not a shape heuristic. It is deliberately conservative: anything it cannot fully parse is",
+    "// reported as \"not a DN\" (undefined) rather than guessed at.",
+    "// Attribute value string form: a run of literal characters and backslash escapes, ended by an",
+    "// unescaped ',', '+', or end of input. Escaped bytes accumulate and are flushed through UTF-8",
+    "// decoding, so a multi-byte character split across \\xx\\xx pairs decodes correctly. A raw leading",
+    "// '#' or space, or a raw trailing space, is invalid: RFC 4514 requires those to be escaped.",
+    "// Attribute value hex form: '#' followed by an even-length run of hex pairs, representing a",
+    "// BER-encoded value. Stored as the raw hex text; ldap-axi does not need to decode the BER content",
+    "// to route on it.",
+    "/** Parses an RFC 4514 distinguished name string. Returns undefined for anything not fully valid. */",
+    "/** True only for a syntactically valid, non-empty distinguished name. */"
+  ],
+  "src/directory/errors.ts": [
+    "// The single translation boundary for every LDAP result code and connection-level failure,",
+    "// shared by rootDSE, bind, and every search (docs/design/v1.md §12). Result codes 3, 4, and 11",
+    "// reaching here mean \"no entries were retained\": a page walk that retains entries handles those",
+    "// codes itself, before an error ever reaches this function (§9.5, client.ts searchPages).",
+    "// AD bind sub-error codes (docs/design/v1.md §6.6), reproduced from Broadcom KB 51487 and",
+    "// LDAPWiki: high-confidence operational fact, not a primary Microsoft specification table.",
+    "// Fixed library class names keep diagnostics bounded without exposing arbitrary error names.",
+    "/** Translates any thrown ldapts error, or a connection-level failure, into the §12.2 code table. */",
+    "// The class name is library-owned; error.name and server diagnostic prose may contain values."
+  ],
+  "src/directory/escape.ts": [
+    "// RFC 4515 filter-value and RFC 4514 DN-value escaping. This is the one source of truth for",
+    "// interpolating caller-supplied text into a filter or a DN: every convenience flag across entry,",
+    "// user, and group goes through these functions, never through ldapts's escapeFilter tagged",
+    "// template (see docs/design/v1.md §8.1-8.2).",
+    "/** A convenience flag's own contract decides it accepts a wildcard; the '*' itself is never escaped. */",
+    "/** Escapes an arbitrary binary value for exact equality matching in a filter (RFC 4515 §3). */"
+  ],
+  "src/directory/grouptype.ts": [
+    "// AD groupType: raw + normalized + typed lossless decoding, per the captain-approved",
+    "// stage2-identity-grouptype contract. Malformed combinations remain observable data rather than",
+    "// becoming a command failure (docs/design/v1.md, MS-ADTS groupType constants)."
+  ],
+  "src/directory/gssapi.ts": [
+    "/** The only provider mechanism names admitted by the sealed GSSAPI boundary. */",
+    "/**",
+    "* Opaque context operations supplied by the platform provider.",
+    "* Implementations and token values remain inside the directory boundary.",
+    "*/",
+    "/** Returns a token only when the provider confirms that confidentiality was applied. */",
+    "// SEC_E_NO_CREDENTIALS",
+    "// SEC_E_CONTEXT_EXPIRED",
+    "// GSS_S_CREDENTIALS_EXPIRED / KRB5KRB_AP_ERR_TKT_EXPIRED",
+    "// GSS_S_NO_CRED / KRB5_FCC_NOFILE / KRB5_CC_NOTFOUND",
+    "/** Numeric statuses from the maintained native patch; native prose never selects a remedy. */",
+    "/**",
+    "* Returns the exact shared-library soname a Linux dynamic-loader failure names, and nothing else.",
+    "* Native prose stays redacted: only a value matching the soname shape is admitted, so the addon path",
+    "* and any other message text in the loader error are never surfaced.",
+    "*/",
+    "/**",
+    "* Creates the only production provider. The optional native addon is loaded from the vendored",
+    "* provider only when authentication planning has selected ambient authentication. No native",
+    "* object escapes the exchange held by the authentication plan.",
+    "*/"
+  ],
+  "src/directory/guid.ts": [
+    "// objectGUID binary <-> canonical \"8-4-4-4-12\" string. AD's on-wire byte order is mixed-endian:",
+    "// the first three fields are little-endian, the last two are big-endian (MS-DTYP 2.3.4.1). A",
+    "// straight hex dump of the 16 bytes does not match what AD tooling displays; this is the trap",
+    "// docs/design/v1.md §6.2 records."
+  ],
+  "src/directory/identity.ts": [
+    "// The accepted stage2-identity-grouptype contract: a syntactically valid DN gets one base-scope",
+    "// read with required object-shape validation and no fallback; a non-DN identifier gets one exact",
+    "// escaped flavor-specific search. Zero matches is NOT_FOUND, one is returned, and two or more is",
+    "// VALIDATION_ERROR requiring a DN. Never a preferred match, a retry, or a selector flag.",
+    "// Cardinality is counted over the entries the searched server actually returned; continuation",
+    "// references are reported in the NOT_FOUND help, never chased and never counted.",
+    "// A `SearchResultReference` does not make the searched naming context incomplete: the server",
+    "// answered in full for the base it holds and named the subtrees it does not hold. An AD domain-root",
+    "// search always carries these for the configuration and DNS partitions, so treating one as an",
+    "// incomplete search made every identifier lookup at a domain root fail (docs/design/v1.md §5.5).",
+    "// A terminal result code 10 is different - nothing was searched - and arrives as a stopReason.",
+    "// Referrals are reported, never chased (§9.6), so an absent identifier names the subtrees that were",
+    "// not searched instead of implying the directory has no such entry anywhere."
+  ],
+  "src/directory/membership.ts": [
+    "// The membership result model (foundation 3): composing a row budget, referrals, AD ranged-value",
+    "// retrieval, and honest totals across membership sources (DN lists, SID lists, bare",
+    "// usernames). Source selection and composition are per-command decisions made by user.ts/group.ts; this",
+    "// module supplies the mechanical primitives shared by both.",
+    "/** uniqueMember carries an optional \"#<bitstring>\" UID suffix (RFC 4512 NameAndOptionalUID). */",
+    "/** Resolves DN-form member references (member, uniqueMember, memberOf) via one base-scope read each, up to cap. */",
+    "/** Resolves AD tokenGroups SIDs to names via one batched objectSid OR-filter search per chunk. */",
+    "/**",
+    "* Reads a multi-valued attribute in full, following AD's ranged-retrieval continuation",
+    "* (attributeName;range=start-end) until the server reports the final chunk (end is \"*\") or the",
+    "* row cap is reached. An attribute the server never ranged is returned as-is.",
+    "*/",
+    "/** The honest count/partial/stop-reason/referrals fragment shared by user groups and group members. */"
+  ],
+  "src/directory/protected-stream.ts": [
+    "/** Decodes RFC 4422's four-octet network-order protected-data framing without buffering unbounded input. */",
+    "/**",
+    "* A sealed Duplex boundary installed only after SASL negotiation succeeds.",
+    "* It exposes no native socket or GSS primitive; all protocol bytes cross the boundary as protected frames.",
+    "*/"
+  ],
+  "src/directory/sasl-wire.ts": [
+    "/** Encodes only the LDAP SASL BindRequest form used by the sealed GSSAPI transport. */",
+    "// RFC 4511 §5.1 requires a definite length, not a minimal one: Active Directory encodes every LDAPMessage",
+    "// length in four-octet long form, including values below 128, so only the frame bound may reject a length.",
+    "/** Decodes one complete LDAP BindResponse. */",
+    "/** Splits arbitrary socket chunks into bounded BER messages. */"
+  ],
+  "src/directory/sasl.ts": [
+    "/** Validates and wraps a legacy RFC 4752 no-layer selection. */",
+    "/**",
+    "* Drives one bounded same-mechanism SASL exchange and installs exactly one negotiated security contract.",
+    "* The sender is deliberately supplied only inside this directory transport seam and is never returned",
+    "* through Directory or a command module.",
+    "*/"
+  ],
+  "src/directory/sid.ts": [
+    "// Windows SID binary <-> canonical SDDL string (\"S-1-5-21-...\") conversion.",
+    "// Structure (MS-DTYP 2.4.2): 1 byte revision, 1 byte sub-authority count, 6 bytes big-endian",
+    "// identifier authority, then that many 4-byte little-endian sub-authorities.",
+    "/** The domain SID is every sub-authority except the last (the RID). Undefined when there is no sub-authority to strip. */"
+  ],
+  "src/directory/time.ts": [
+    "// AD FILETIME (100ns ticks since 1601-01-01 UTC) and RFC 4517 GeneralizedTime decoding, including",
+    "// the two FILETIME sentinels that must never be converted to a date (docs/design/v1.md §6.3)."
+  ],
+  "src/directory/uac.ts": [
+    "// userAccountControl bitfield decoding (docs/design/v1.md §6.1). The same decoder also reads",
+    "// msDS-User-Account-Control-Computed, which is where LOCKOUT and PASSWORD_EXPIRED must be sourced",
+    "// from on Windows Server 2003 and later domains; the raw bitfield's copies of those two bits are",
+    "// reported for transparency but never used to derive locked_out or password_expired."
+  ],
+  "src/directory/walk.ts": [
+    "// The bounded page walk shared by every list-shaped command: entry search, user list, group",
+    "// list, and the direct-membership resolution paths in user groups / group members. One page by",
+    "// default (incomplete only when a continuation exists), or a full bounded walk with --all plus a",
+    "// row budget (docs/design/v1.md §9.2-9.3).",
+    "// ldapts exposes no cookie. Advancing once proves exhaustion without I/O when the",
+    "// first page was terminal; otherwise it fetches one continuation, which is discarded.",
+    "/** The count/partial/incomplete/referrals fragment shared by every list command. Throws SERVER_LIMIT when a server limit stopped the walk before anything was retained. */"
+  ],
+  "src/group.ts": [
+    "/** The membership attribute the entry's own class dictates (docs/design/v1.md \\u00a77.2); AD groups always use member. */",
+    "// requires a ranged-retrieval walk; computed by showGroup, not here",
+    "// group members: AD supports --nested via the 1941 matching-rule-in-chain extensible match; a",
+    "// generic server has no portable transitive expansion (docs/design/v1.md \\u00a76.4, \\u00a77.2). Direct",
+    "// membership reads member, uniqueMember, or memberUid according to the entry's own class, never",
+    "// fabricating DNs for a posixGroup's bare usernames."
+  ],
+  "src/home.ts": [
+    "/** One description for the home view and the generated skill, so the two cannot drift (docs/design/v1.md §14.1, §17.2). */",
+    "/** The implemented command surface, in the order the home view lists it (docs/design/v1.md §2.1). */"
+  ],
+  "src/private-file.ts": [
+    "/** Check provenance before reading, and bind that check to the opened descriptor. */"
+  ],
+  "src/render.ts": [
+    "/** Drops undefined-valued keys, so an attribute the server didn't return is omitted rather than rendered null. */"
+  ],
+  "src/schema.ts": [
+    "// Foundation: one explicit per-command schema owning allowed flags, default output fields,",
+    "// selectable fields, the LDAP attributes each field needs, and complete help. Field tables are",
+    "// flavor-dependent because AD and generic LDAPv3 genuinely expose different attributes; asking for",
+    "// a field the current flavor cannot answer is a VALIDATION_ERROR, never a silently blank column."
+  ],
+  "src/secrets.ts": [
+    "// The first capture, when present, is a public label retained outside the protected value.",
+    "/** One invocation owns the registry; resolved credentials never leak through output or errors. */",
+    "// All matchers see the original input, so neither can destroy the other's evidence."
+  ],
+  "src/server.ts": [
+    "/** Report advertised facts only; policy names do not establish effective limit values. */"
+  ],
+  "src/setup.ts": [
+    "/** Only absolute PATH entries participate, so a session's working directory cannot select the binary. */",
+    "// Windows npm shims require a shell. Invoke the actual Node executable instead.",
+    "// A root dotted key also works when other features use dotted notation.",
+    "/** Edit TOML by parsed ranges so comments, quoting and unrelated settings survive. */",
+    "// Preserve bytes and mtime on a semantic no-op, including user formatting."
+  ],
+  "src/skill-hint.ts": [
+    "// https://code.claude.com/docs/en/skills",
+    "// https://code.claude.com/docs/en/managed-settings",
+    "// https://code.claude.com/docs/en/env-vars",
+    "// https://opencode.ai/docs/skills/",
+    "// https://opencode.ai/docs/config/#custom-directory",
+    "// https://github.com/anomalyco/opencode/blob/HEAD/packages/core/src/config/discovery.ts",
+    "// https://github.com/anomalyco/opencode/blob/HEAD/packages/core/src/config/plugin/skill.ts",
+    "// https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/src/core/skills.ts",
+    "// https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/src/config.ts",
+    "// https://developers.openai.com/codex/skills",
+    "// https://github.com/openai/codex/blob/main/codex-rs/ext/skills/src/host_roots.rs",
+    "// https://github.com/openai/codex/blob/main/codex-rs/skills/src/lib.rs",
+    "// https://github.com/openai/codex/blob/main/codex-rs/config/src/loader/mod.rs",
+    "// Skills CLI destinations: https://github.com/vercel-labs/skills/blob/main/src/agents.ts",
+    "// An optional hint must never prevent the home view from rendering."
+  ],
+  "src/user.ts": [
+    "// Ordinary timestamps can survive an expired lock. The effective policy may be",
+    "// an unreadable server default, so presence alone never proves a current lock.",
+    "// user groups: tokenGroups (transitive, includes the primary group) is the AD default; a server",
+    "// that returns no tokenGroups falls back to memberOf plus an explicit primaryGroupID resolution,",
+    "// which is not transitive (docs/design/v1.md \\u00a76.4). Generic LDAPv3 prefers memberOf, falling back",
+    "// to a reverse search, and --nested has no portable meaning off Active Directory (\\u00a77.2).",
+    "// uniqueMemberMatch includes the optional UID in equality. A DN-only assertion cannot",
+    "// rule out memberships carrying that suffix, even when the reverse search is exhausted."
+  ],
+  "test/local-directory/openldap.test.ts": [
+    "// Multiple post-bind search requests must interoperate with the negotiated",
+    "// layer. On plain LDAP the server cannot decode an unwrapped search PDU."
+  ],
+  "test/local-directory/samba-ad.test.ts": [
+    "// The drift check for everything the synthetic fixtures assert about Active Directory",
+    "// (docs/design/v1.md §18.4). It runs only against the ephemeral Samba AD DC that",
+    "// scripts/local-directory.sh provisions, never against a real directory (§19.1), and stays outside",
+    "// npm run verify: every case is skipped unless that script set LDAP_AXI_LOCAL_DIRECTORY.",
+    "// --auth simple is explicit: the container holds a Kerberos ticket, so `auto` would select",
+    "// GSSAPI for every one of these reads.",
+    "// The domain administrator is always RID 500, its objectGUID must render mixed-endian as a",
+    "// canonical GUID, and an unset accountExpires must be the sentinel, never a year-30828 date.",
+    "// Active Directory answers a domain-root search with subordinate references for the",
+    "// configuration and DNS partitions. §9.6 reports them and marks the result partial.",
+    "// The same domain-root search that reports stop_reason: referral above is what `user show`",
+    "// issues for a bare identifier. §5.5 rule 4 counts only the entries this server returned, so",
+    "// the reference must not turn a unique match into SERVER_LIMIT.",
+    "// Under D1 option C (§10.7) a verified-TLS GSSAPI bind negotiates *no* SASL security layer:",
+    "// the client establishes a real Kerberos context, the server offers all three RFC 4752 layers,",
+    "// and the client wraps the no-layer selection (integrity false). A production Active Directory",
+    "// DC answers that round-3 BindRequest with success (the project's private operations record),",
+    "// but Samba 4.19.5 answers strongerAuthRequired (result 8) and does not authenticate. The",
+    "// assertion pins that Samba-specific boundary: the exchange runs to round 3, no layer is",
+    "// selected, and the client surfaces STRONGER_AUTH_REQUIRED. Whether Samba should accept the",
+    "// no-layer bind is a directory behavior, not a test-infrastructure one."
+  ],
+  "test/offline/ad-decode.test.ts": [
+    "// SID vector authored from MS-DTYP 2.4.2.2 for the well-known BUILTIN\\Administrators group,",
+    "// S-1-5-32-544: revision 1, 2 sub-authorities, NT authority (5), sub-authorities 32 and 544.",
+    "// GUID mixed-endian vector: sequential bytes 01..10, the standard illustrative example for",
+    "// AD's mixed-endian objectGUID layout (MS-DTYP 2.3.4.1).",
+    "// ticks = (unix_ms + 11644473600000) * 10000, for 2020-01-01T00:00:00.000Z (unix_ms 1577836800000)."
+  ],
+  "test/offline/auth-home.test.ts": [
+    "// Keep the script and CLI real; replace only the directory-opening boundary."
+  ],
+  "test/offline/client-gssapi.test.ts": [
+    "// These tests drive the transport/SASL handshake through openDirectory's legacy plan builder,",
+    "// which derives the GSSAPI mechanism from process.platform (\"GSSAPI\" on POSIX, \"GSS-SPNEGO\" on",
+    "// Windows). The mocked provider and assertions here fix the POSIX mechanism, so pin the platform",
+    "// to keep them deterministic on any runner; node runs each test file in its own process, so this",
+    "// stays scoped to this file. The Windows mechanism and flags are covered in gssapi.test.ts."
+  ],
+  "test/offline/foundation.test.ts": [
+    "// A minimal BER encoder for the one served rootDSE entry below; the offline suite has no LDAP server.",
+    "// RecordedDirectory replaces LdapDirectory.rootDSE, so only a served BER entry proves that the",
+    "// real client reads the plain `{ dn, ...attributes }` entry shape ldapts yields."
+  ],
+  "test/offline/group-commands.test.ts": [
+    "// GLOBAL + DOMAIN_LOCAL (mutually exclusive) + an unknown bit"
+  ],
+  "test/offline/identity.test.ts": [
+    "// The three continuation references an AD domain-root subtree search always returns (§5.5, §9.6).",
+    "// A terminal result code 10 searched nothing at all, unlike a continuation reference."
+  ],
+  "test/offline/package.test.ts": [
+    "/**",
+    "* Links only the Kerberos/GSS runtime libraries into a shim directory for the packaged consumer's",
+    "* loader path. Prepending a whole system library directory instead makes a Nix-provided Node load the",
+    "* system libuv and abort with `undefined symbol: uv_tcp_keepalive_ex` before any ldap-axi code runs.",
+    "*/"
+  ],
+  "test/offline/release-please.test.ts": [
+    "// Only the remote repository boundary is replaced; versioning and release planning are real."
+  ],
+  "test/offline/sasl-wire.test.ts": [
+    "// Active Directory's encoding, measured live: every length is four-octet long form, minimal or not."
+  ],
+  "test/offline/skill-hint.test.ts": [
+    "// Synthetic metadata exercises worktree lookup without administering real worktrees."
+  ],
+  "test/offline/skill.test.ts": [
+    "// The generator emits LF; git may check the committed files out with CRLF on Windows,",
+    "// so compare content independent of the checkout's line-ending convention.",
+    "// A generation regression must fail even if it tries to swallow a network error."
+  ],
+  "test/support/fixtures.ts": [
+    "// Wholly synthetic fixtures (docs/design/v1.md §18.3): every DN, SID, GUID, and attribute value",
+    "// here is authored for this test suite, not captured from any real directory.",
+    "/** Responds when the request is a base-scope read of exactly this DN (case-insensitive). */",
+    "/** Like byDn, but the response can depend on which attributes were requested (AD ranged-retrieval continuation). */",
+    "/** Responds when the request's filter string contains every given substring. */",
+    "// A handful of specification-authored constants reused across tests."
+  ]
+}

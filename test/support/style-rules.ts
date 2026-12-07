@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import ts from "typescript";
@@ -11,58 +12,9 @@ const CODE_DIRECTORIES = ["src", "test", "scripts"];
 const SKIPPED = new Set([".git", "node_modules", "dist", "build", "vendor", "prebuilds", "testdata"]);
 const DIRECTIVE = /^(\/\/\s*(eslint-|@ts-|prettier-|c8 |istanbul )|\/\*\s*(eslint-|istanbul |c8 ))/;
 
-export const COMMENT_BASELINE: string[] = [
-  "scripts/architecture-check.ts",
-  "scripts/live-smoke.ts",
-  "scripts/local-openldap.ts",
-  "scripts/native-release.mjs",
-  "scripts/native-resolution.cjs",
-  "src/auth.ts",
-  "src/config.ts",
-  "src/core.ts",
-  "src/directory/attributes.ts",
-  "src/directory/auth.ts",
-  "src/directory/client.ts",
-  "src/directory/dn.ts",
-  "src/directory/errors.ts",
-  "src/directory/escape.ts",
-  "src/directory/grouptype.ts",
-  "src/directory/gssapi.ts",
-  "src/directory/guid.ts",
-  "src/directory/identity.ts",
-  "src/directory/membership.ts",
-  "src/directory/protected-stream.ts",
-  "src/directory/sasl-wire.ts",
-  "src/directory/sasl.ts",
-  "src/directory/sid.ts",
-  "src/directory/time.ts",
-  "src/directory/uac.ts",
-  "src/directory/walk.ts",
-  "src/group.ts",
-  "src/home.ts",
-  "src/private-file.ts",
-  "src/render.ts",
-  "src/schema.ts",
-  "src/secrets.ts",
-  "src/server.ts",
-  "src/setup.ts",
-  "src/skill-hint.ts",
-  "src/user.ts",
-  "test/local-directory/openldap.test.ts",
-  "test/local-directory/samba-ad.test.ts",
-  "test/offline/ad-decode.test.ts",
-  "test/offline/auth-home.test.ts",
-  "test/offline/client-gssapi.test.ts",
-  "test/offline/foundation.test.ts",
-  "test/offline/group-commands.test.ts",
-  "test/offline/identity.test.ts",
-  "test/offline/package.test.ts",
-  "test/offline/release-please.test.ts",
-  "test/offline/sasl-wire.test.ts",
-  "test/offline/skill-hint.test.ts",
-  "test/offline/skill.test.ts",
-  "test/support/fixtures.ts",
-];
+export const COMMENT_BASELINE: Record<string, string[]> = JSON.parse(
+  readFileSync(new URL("../../../test/support/comment-baseline.json", import.meta.url), "utf8"),
+);
 
 export function dashProblems(path: string, text: string): string[] {
   const lines = text.split("\n");
@@ -73,16 +25,17 @@ export function dashProblems(path: string, text: string): string[] {
   return found;
 }
 
-export function commentProblems(path: string, text: string): string[] {
+function commentRanges(path: string, text: string): { line: number; text: string }[] {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const seen = new Set<number>();
-  const found: string[] = [];
+  const found: { line: number; text: string }[] = [];
   const record = (ranges: ts.CommentRange[] | undefined) => {
     for (const range of ranges ?? []) {
       if (seen.has(range.pos)) continue;
       seen.add(range.pos);
-      if (DIRECTIVE.test(text.slice(range.pos, range.end))) continue;
-      found.push(`${path}:${source.getLineAndCharacterOfPosition(range.pos).line + 1}: code comment`);
+      const body = text.slice(range.pos, range.end);
+      if (DIRECTIVE.test(body)) continue;
+      found.push({ line: source.getLineAndCharacterOfPosition(range.pos).line + 1, text: body });
     }
   };
   const visit = (node: ts.Node) => {
@@ -94,6 +47,26 @@ export function commentProblems(path: string, text: string): string[] {
     for (const child of node.getChildren(source)) if (child.getChildCount(source) === 0) visit(child);
   };
   visit(source);
+  return found;
+}
+
+export function commentProblems(path: string, text: string): string[] {
+  return commentRanges(path, text).map(range => `${path}:${range.line}: code comment`);
+}
+
+export function commentLines(path: string, text: string): string[] {
+  return commentRanges(path, text).flatMap(range => range.text.split("\n").map(line => line.trim()));
+}
+
+export function baselineProblems(path: string, text: string, allowed: string[]): string[] {
+  const remaining = [...allowed];
+  const found: string[] = [];
+  for (const line of commentLines(path, text)) {
+    const index = remaining.indexOf(line);
+    if (index === -1) found.push(`${path}: new comment line not in the baseline: ${line}`);
+    else remaining.splice(index, 1);
+  }
+  for (const line of remaining) found.push(`${path}: stale baseline entry, shrink the baseline: ${line}`);
   return found;
 }
 
@@ -110,14 +83,28 @@ async function walk(root: string, directory: string, rootLevel: boolean): Promis
   return found;
 }
 
-export async function repoStyleProblems(root: string): Promise<string[]> {
+export async function repoStyleProblems(root: string, baseline: Record<string, string[]> = COMMENT_BASELINE): Promise<string[]> {
   const problems: string[] = [];
   for (const path of await walk(root, ".", true)) {
     const clean = path.replace(/^\.\//, "");
     const text = await readFile(join(root, clean), "utf8");
     problems.push(...dashProblems(clean, text));
     const inCode = CODE_DIRECTORIES.some(directory => clean.startsWith(`${directory}/`)) && CODE_FILES.test(clean);
-    if (inCode && !COMMENT_BASELINE.includes(clean)) problems.push(...commentProblems(clean, text));
+    if (!inCode) continue;
+    const allowed = baseline[clean];
+    problems.push(...(allowed ? baselineProblems(clean, text, allowed) : commentProblems(clean, text)));
   }
   return problems;
+}
+
+export async function missingBaselineFiles(root: string, baseline: Record<string, string[]> = COMMENT_BASELINE): Promise<string[]> {
+  const found: string[] = [];
+  for (const path of Object.keys(baseline)) {
+    try {
+      await readFile(join(root, path), "utf8");
+    } catch {
+      found.push(`${path}: stale baseline, file is gone`);
+    }
+  }
+  return found;
 }
