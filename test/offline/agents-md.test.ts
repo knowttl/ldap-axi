@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { repoRulesProblems, rulesProblems } from "../support/agents-rules.js";
 
@@ -64,11 +65,12 @@ test("the forbidden line Tests are never required first fails", () => {
 });
 
 for (const [index, title] of TITLES.entries()) {
-  test(`title ${index + 1} on two lines fails`, () => {
-    assert.equal(problems(`${title}\n- ${title}\n`).length, 1);
+  test(`title ${index + 1} with another title fails`, () => {
+    const other = TITLES[(index + 1) % TITLES.length] ?? "";
+    assert.equal(problems(`${title}\n- ${other}\n`).length, 1);
   });
 
-  test(`title ${index + 1} on one line passes`, () => {
+  test(`title ${index + 1} alone passes`, () => {
     assert.deepEqual(problems(`- ${title}\n`), []);
   });
 }
@@ -77,8 +79,8 @@ test("two pasted Non-negotiable lines fail", () => {
   assert.equal(problems("Audit before editing.\nVerify real behaviour.\n").length, 1);
 });
 
-test("two titles on one line pass", () => {
-  assert.deepEqual(problems("Audit before editing. Verify real behaviour.\n"), []);
+test("two titles on one line fail", () => {
+  assert.equal(problems("Audit before editing. Verify real behaviour.\n").length, 1);
 });
 
 test("case-folded titles pass", () => {
@@ -118,4 +120,10 @@ test("ordinary pointer lines pass", () => {
     "",
   ].join("\n");
   assert.deepEqual(problems(text), []);
+});
+
+test("the root AGENTS.md keeps its pointer lines", async () => {
+  const text = await readFile("AGENTS.md", "utf8");
+  assert.ok(text.includes("Read the canonical test-quality rules in the verification skill."));
+  assert.ok(text.includes("Follow the bstack Non-negotiables in /bstack-mode."));
 });
