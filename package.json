@@ -38,7 +38,7 @@
     "prebuild:native:linux": "node scripts/build-native-prebuild.ts linux-glibc-x64",
     "prebuild:native:windows": "node scripts/build-native-prebuild.ts win32-x64",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && npm run prepare-package-test && node --test --test-timeout=300000 dist/test/**/*.test.js",
+    "test": "npm run build && npm run prepare-package-test && node --test --test-timeout=300000 \"dist/test/**/*.test.js\"",
     "test:selective": "npm run verify",
     "test:package": "npm run build && npm run prepare-package-test && node --test dist/test/offline/package.test.js",
     "test:local-directory": "bash scripts/local-directory.sh",
