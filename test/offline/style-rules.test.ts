@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { baselineProblems, commentProblems, dashProblems, missingBaselineFiles, repoStyleProblems } from "../support/style-rules.js";
+import { COMMENT_BASELINE, baselineProblems, commentProblems, dashProblems, missingBaselineFiles, repoStyleProblems } from "../support/style-rules.js";
 
 const EM = String.fromCharCode(0x2014);
 const EN = String.fromCharCode(0x2013);
@@ -102,10 +102,14 @@ test("a new comment added to a baselined file fails the repository scan", async 
   const root = await mkdtemp(join(tmpdir(), "ldap-axi-style-"));
   try {
     await mkdir(join(root, "src"), { recursive: true });
-    await writeFile(join(root, "src", "core.ts"), "// brand new note\nexport const a = 1;\n");
+    const [existing] = COMMENT_BASELINE["src/core.ts"] ?? [];
+    assert.ok(existing);
+    await writeFile(join(root, "src", "core.ts"), `${existing}\n// brand new note\nexport const a = 1;\n`);
     const found = await repoStyleProblems(root);
-    assert.ok(found.length >= 1);
-    assert.ok(found.every(problem => problem.includes("src/core.ts")));
+    assert.equal(found.length, 1);
+    assert.ok(found[0]?.includes("src/core.ts"));
+    assert.ok(found[0]?.includes("// brand new note"));
+    assert.ok(!found.some(problem => problem.includes("stale baseline")));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
