@@ -48,7 +48,8 @@
     "lint:architecture": "node scripts/architecture-check.ts",
     "skill:generate": "npm run build && node scripts/generate-skill.ts",
     "skill:check": "npm run build && node scripts/generate-skill.ts --check",
-    "verify": "npm run typecheck && npm run lint && npm test && npm run skill:check"
+    "install:locked": "npm ci --ignore-scripts",
+    "verify": "npm run install:locked && npm run typecheck && npm run lint && npm test && npm run skill:check"
   },
   "dependencies": {
     "@toon-format/toon": "2.3.1",
