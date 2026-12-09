@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-const GATE_NAME = /(?<![.\w/-])no-mistakes(?![\w-])/i;
+const GATE_NAME = /(?<![\w/-])no-mistakes(?![\w-])/i;
 const ROOT_FILES = ["AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "README.md"];
 const DESIGN_DIRECTORY = join("docs", "design");
 
@@ -14,7 +14,7 @@ const markdownUnder = async (root: string, directory: string): Promise<string[]>
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
       if (path !== DESIGN_DIRECTORY) found.push(...(await markdownUnder(root, path)));
-    } else if (/\.md$/.test(entry.name) && !/^CHANGELOG/i.test(entry.name)) {
+    } else if (/\.(md|markdown)$/i.test(entry.name) && !/^CHANGELOG(\.[^.]+)?$/i.test(entry.name)) {
       found.push(path);
     }
   }
