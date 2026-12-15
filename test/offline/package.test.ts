@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import test from "node:test";
+import test, { after } from "node:test";
 
 const packageManifest = JSON.parse(await readFile(resolve("package.json"), "utf8")) as { name: string; version: string };
 const packedName = `${packageManifest.name.replace(/^@/, "").replace(/\//g, "-")}-${packageManifest.version}.tgz`;
@@ -20,13 +21,13 @@ const LIBRARY_DIRECTORIES = ["/usr/lib/x86_64-linux-gnu", "/usr/lib64", "/lib/x8
  */
 function kerberosLibraryEnvironment(): NodeJS.ProcessEnv {
   if (process.platform !== "linux") return {};
-  const shim = resolve(".tmp/package-test/kerberos-libraries");
-  mkdirSync(shim, { recursive: true });
+  const shim = mkdtempSync(join(tmpdir(), "ldap-axi-kerberos-"));
+  after(() => rmSync(shim, { recursive: true, force: true }));
   let linked = 0;
   for (const library of KERBEROS_LIBRARIES) {
     const source = LIBRARY_DIRECTORIES.map(directory => join(directory, library)).find(candidate => existsSync(candidate));
     if (!source) continue;
-    if (!existsSync(join(shim, library))) symlinkSync(source, join(shim, library));
+    symlinkSync(source, join(shim, library));
     linked += 1;
   }
   return linked === 0 ? {} : { LD_LIBRARY_PATH: [process.env.LD_LIBRARY_PATH, shim].filter(Boolean).join(":") };

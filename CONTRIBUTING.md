@@ -11,6 +11,8 @@ npm run verify
 ```
 
 `npm run verify` runs typechecking, ESLint, architecture lint, the build, offline tests including packed-package consumer checks, and generated-guidance drift verification.
+`npm test` fails on any skipped or todo test that is not listed by exact file, name, and reason in `test/support/skip-guard.ts`, so only the opt-in container suites and the missing-Kerberos-header source-build tests may skip.
+The packaged-consumer tests link the Kerberos runtime libraries from a temporary directory under `os.tmpdir()` and remove it afterwards, so a run leaves no symlinks in the worktree.
 `npm run lint` checks maintained JavaScript and TypeScript with ESLint and then runs the architecture checks.
 Vendored sources, native prebuilds, and generated build and test output are excluded from ESLint.
 Use `npm run lint:architecture` to run only the architecture checks.
