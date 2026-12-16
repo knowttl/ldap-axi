@@ -177,6 +177,10 @@ any ldap-axi code runs.
 and `docs/support-matrix.md` documents the same pattern for operators.
 A Linux provider load that fails on a missing library names that exact soname in `GSSAPI_UNAVAILABLE`.
 
+**Package source-build tests use the Ubuntu compiler when it exists.**
+A Nix `g++` first on `PATH` does not search `/usr/include`, so the source build fails with `gssapi/gssapi.h: No such file or directory`.
+`test/offline/package.test.ts` therefore sets `CC` and `CXX` to `/usr/bin/gcc` and `/usr/bin/g++` for those installs on Linux, keeping any `CC` or `CXX` the caller set.
+
 The POSIX `0600` credential-file check cannot be replicated on Windows, where security is ACL-based.
 It is **skipped and reported as unchecked** rather than silently claimed. Do not "fix" that by adding a
 vacuous mode test.
