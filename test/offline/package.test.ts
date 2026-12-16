@@ -33,7 +33,12 @@ function kerberosLibraryEnvironment(): NodeJS.ProcessEnv {
   return linked === 0 ? {} : { LD_LIBRARY_PATH: [process.env.LD_LIBRARY_PATH, shim].filter(Boolean).join(":") };
 }
 
-const nativeEnvironment = kerberosLibraryEnvironment();
+function distroCompilerEnvironment(): NodeJS.ProcessEnv {
+  if (process.platform !== "linux" || !existsSync("/usr/bin/gcc") || !existsSync("/usr/bin/g++")) return {};
+  return { CC: process.env.CC ?? "/usr/bin/gcc", CXX: process.env.CXX ?? "/usr/bin/g++" };
+}
+
+const nativeEnvironment = { ...kerberosLibraryEnvironment(), ...distroCompilerEnvironment() };
 const sourceBuildAvailable = process.platform === "win32" || existsSync("/usr/include/gssapi/gssapi.h");
 
 function install(name: string, environment: NodeJS.ProcessEnv, assertNoSource = false): string {
