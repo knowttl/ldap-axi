@@ -146,6 +146,7 @@ function resolvedSettings(parsed: Parsed, redactor: SecretRedactor): Promise<Res
     pageSize: parsed.flags["page-size"] ? numberFlag(parsed.flags, "page-size", 500, MAX_PAGE_SIZE) : undefined,
     caFile: typeof parsed.flags["ca-file"] === "string" ? parsed.flags["ca-file"] : undefined,
     startTls: parsed.flags["start-tls"] ? true : undefined,
+    tlsNoVerify: parsed.flags["tls-no-verify"] === true,
     tlsMaxVersion: typeof parsed.flags["tls-max-version"] === "string" ? validateTlsMaxVersion(parsed.flags["tls-max-version"]) : undefined,
     profile: typeof parsed.flags.profile === "string" ? parsed.flags.profile : undefined,
     auth: typeof parsed.flags.auth === "string" ? parseAuthMode(parsed.flags.auth, "--auth") : undefined,
@@ -158,7 +159,7 @@ function warningFor(settings: ResolvedSettings, parsed: Parsed): string {
   const plaintext = /^ldap:/i.test(settings.url) && !settings.startTls;
   const simpleOrAnonymous = settings.auth === "simple" || parsed.flags.anonymous;
   const authorizedPlaintext = plaintext && parsed.flags["insecure-plaintext"] && simpleOrAnonymous;
-  return `${authorizedPlaintext ? "warning: bind credentials and queries are sent in cleartext over plaintext LDAP\n" : ""}${!plaintext && parsed.flags["tls-no-verify"] && simpleOrAnonymous ? "warning: TLS certificate verification is disabled\n" : ""}`;
+  return `${authorizedPlaintext ? "warning: bind credentials and queries are sent in cleartext over plaintext LDAP\n" : ""}${!plaintext && settings.tlsNoVerify && simpleOrAnonymous ? "warning: TLS certificate verification is disabled\n" : ""}`;
 }
 function caMode(settings: ResolvedSettings, parsed: Parsed): "default" | "appended" | "replacement" {
   return settings.caFile ? (parsed.flags["ca-only"] ? "replacement" : "appended") : "default";
@@ -180,7 +181,7 @@ async function authPlanFor(parsed: Parsed, settings: ResolvedSettings): Promise<
   });
 }
 function connectOptions(parsed: Parsed, settings: ResolvedSettings, authPlan: AuthPlan): ConnectOptions {
-  return { url: settings.url!, startTls: settings.startTls, caFile: settings.caFile, caOnly: Boolean(parsed.flags["ca-only"]), tlsNoVerify: Boolean(parsed.flags["tls-no-verify"]), tlsMaxVersion: settings.tlsMaxVersion, insecurePlaintext: Boolean(parsed.flags["insecure-plaintext"]), authPlan, anonymous: Boolean(parsed.flags.anonymous) };
+  return { url: settings.url!, startTls: settings.startTls, caFile: settings.caFile, caOnly: Boolean(parsed.flags["ca-only"]), tlsNoVerify: settings.tlsNoVerify, tlsMaxVersion: settings.tlsMaxVersion, insecurePlaintext: Boolean(parsed.flags["insecure-plaintext"]), authPlan, anonymous: Boolean(parsed.flags.anonymous) };
 }
 async function connection(parsed: Parsed, settings: ResolvedSettings, open: (options: ConnectOptions) => Promise<Directory>): Promise<{ directory: Directory; base: string; pageSize: number; tlsVerified: boolean; plaintext: boolean }> {
   const authPlan = await authPlanFor(parsed, settings);
@@ -188,7 +189,7 @@ async function connection(parsed: Parsed, settings: ResolvedSettings, open: (opt
   const directory = await open(connectOptions(parsed, settings, authPlan));
   let base = settings.base;
   if (base === undefined) { const root = await directory.rootDSE(); const contexts = root.attributes.namingContexts ?? []; base = root.flavor === "ad" ? root.attributes.defaultNamingContext?.[0] : undefined; base ??= contexts.length === 1 ? contexts[0] : undefined; if (!base) { await directory.close(); throw new CliError("VALIDATION_ERROR", "several naming contexts are available and none is a default for this server", contexts.length ? contexts.map(context => `Pass --base ${context}`) : ["Pass --base <dn>"]); } }
-  return { directory, base, pageSize: pageSizeForFlavor(settings.pageSize, directory.flavor), tlsVerified: !plaintext && !parsed.flags["tls-no-verify"], plaintext };
+  return { directory, base, pageSize: pageSizeForFlavor(settings.pageSize, directory.flavor), tlsVerified: !plaintext && !settings.tlsNoVerify, plaintext };
 }
 export async function run(argv: readonly string[], dependencies: RunDependencies = {}): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const redactor = new SecretRedactor();
@@ -228,7 +229,7 @@ async function executeRun(argv: readonly string[], dependencies: RunDependencies
           const directory = await open({ ...connectOptions(parsed, settings, plan), timeoutMs: 3000 });
           try {
             const context = await liveHome(directory, settings.base);
-            Object.assign(home.data, context.data, { connection: "live", tls_verified: !/^ldap:/i.test(settings.url) || settings.startTls ? !parsed.flags["tls-no-verify"] : false });
+            Object.assign(home.data, context.data, { connection: "live", tls_verified: !/^ldap:/i.test(settings.url) || settings.startTls ? !settings.tlsNoVerify : false });
             delete home.data.offline_reason;
             home.help.unshift(...context.help);
           } finally { await directory.close(); }
@@ -246,7 +247,7 @@ async function executeRun(argv: readonly string[], dependencies: RunDependencies
     if (parsed.command === "auth status") {
       const settings = await resolvedSettings(parsed, redactor);
       const plan = settings.url ? await authPlanFor(parsed, settings) : undefined;
-      const input = { url: settings.url, startTls: settings.startTls, tlsNoVerify: Boolean(parsed.flags["tls-no-verify"]), caMode: caMode(settings, parsed), authMode: settings.auth, authSource: settings.authSource, plan, credentialSource: settings.credentialSource, credentialsPermissions: settings.credentialsPermissions, profile: settings.profile, configPath: settings.configPath, bindPasswordSource: settings.bindPasswordSource };
+      const input = { url: settings.url, startTls: settings.startTls, tlsNoVerify: settings.tlsNoVerify, caMode: caMode(settings, parsed), authMode: settings.auth, authSource: settings.authSource, plan, credentialSource: settings.credentialSource, credentialsPermissions: settings.credentialsPermissions, profile: settings.profile, configPath: settings.configPath, bindPasswordSource: settings.bindPasswordSource };
       if (!plan || parsed.flags.offline) { const offline = await authStatus(input); return { stdout: render(offline.data, offline.help, redactor), stderr: "", exitCode: 0 }; }
       transportWarning = warningFor(settings, parsed);
       const directory = await open(connectOptions(parsed, settings, plan));
@@ -259,7 +260,7 @@ async function executeRun(argv: readonly string[], dependencies: RunDependencies
       const plan = await authPlanFor(parsed, settings);
       const plaintext = /^ldap:/i.test(settings.url!) && !settings.startTls;
       const directory = await open(connectOptions(parsed, settings, plan));
-      try { const result = await serverReport(directory, settings.flavor); return { stdout: render({ ...result.data, tls_verified: !plaintext && !parsed.flags["tls-no-verify"] }, result.help, redactor), stderr: transportWarning, exitCode: 0 }; }
+      try { const result = await serverReport(directory, settings.flavor); return { stdout: render({ ...result.data, tls_verified: !plaintext && !settings.tlsNoVerify }, result.help, redactor), stderr: transportWarning, exitCode: 0 }; }
       finally { await directory.close(); }
     }
     const opened = await connection(parsed, settings, open); const flavor = opened.directory.flavor;

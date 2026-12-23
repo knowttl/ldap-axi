@@ -1,6 +1,6 @@
 export type ErrorCode =
   | "CONFIG_INVALID" | "CONFIG_INSECURE" | "CONFIG_MOVED" | "PROFILE_REQUIRED" | "PROFILE_AMBIGUOUS" | "PROFILE_NOT_FOUND"
-  | "VALIDATION_ERROR" | "CREDENTIAL_INCOMPLETE" | "AUTH_REQUIRED" | "AUTH_FAILED"
+  | "VALIDATION_ERROR" | "CREDENTIAL_INCOMPLETE" | "CREDENTIAL_ORIGIN_MISMATCH" | "AUTH_REQUIRED" | "AUTH_FAILED"
   | "ACCOUNT_DISABLED" | "ACCOUNT_LOCKED" | "ACCOUNT_EXPIRED" | "PASSWORD_EXPIRED"
   | "INSUFFICIENT_ACCESS" | "STRONGER_AUTH_REQUIRED" | "INVALID_DN" | "UNSUPPORTED_BY_SERVER" | "SERVER_BUSY"
   | "NOT_FOUND" | "TLS_REQUIRED" | "TLS_UNTRUSTED" | "SERVER_UNREACHABLE"
@@ -9,7 +9,7 @@ export type ErrorCode =
   | "OPERATIONS_ERROR" | "PROTOCOL_ERROR" | "UNKNOWN";
 
 export class CliError extends Error {
-  constructor(readonly code: ErrorCode, message: string, readonly help: string[] = [], readonly exitCode = code === "VALIDATION_ERROR" || code === "CREDENTIAL_INCOMPLETE" ? 2 : 1) {
+  constructor(readonly code: ErrorCode, message: string, readonly help: string[] = [], readonly exitCode = code === "VALIDATION_ERROR" || code === "CREDENTIAL_INCOMPLETE" || code === "CREDENTIAL_ORIGIN_MISMATCH" ? 2 : 1) {
     super(message);
     if (code === "NOT_FOUND") this.help = [...help, "The search base may be absent or hidden by access control; if using --anonymous, try an authenticated bind with read access"];
   }

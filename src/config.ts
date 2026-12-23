@@ -9,11 +9,11 @@ import { resolveSecret, SecretRedactor, secretSource, validateSecretRef, type Se
 
 export type TlsMaxVersion = "1.2";
 export type Profile = Readonly<{ url?: string; base?: string; pageSize?: number; caFile?: string; startTls?: boolean; tlsMaxVersion?: TlsMaxVersion; flavor?: ServerFlavor; auth?: AuthMode; gssapiService?: string; gssapiProtection?: GssapiProtectionRequirement; bindDn?: string; bindPassword?: SecretRef }>;
-export type SettingsOverrides = Readonly<Omit<Profile, "bindDn" | "bindPassword"> & { profile?: string; config?: string }>;
+export type SettingsOverrides = Readonly<Omit<Profile, "bindDn" | "bindPassword" | "startTls"> & { startTls?: true; tlsNoVerify?: boolean; profile?: string; config?: string }>;
 type ConfigFile = Readonly<{ version: 1; defaultProfile?: string; profiles: Readonly<Record<string, Profile>> }>;
 export type AuthSettingSource = "cli" | "environment" | "profile" | "config" | "default";
 export type ResolvedSettings = Readonly<{
-  url?: string; base?: string; pageSize?: number; caFile?: string; startTls: boolean; tlsMaxVersion?: TlsMaxVersion;
+  url?: string; base?: string; pageSize?: number; caFile?: string; startTls: boolean; tlsNoVerify: boolean; tlsMaxVersion?: TlsMaxVersion;
   flavor?: ServerFlavor; auth: AuthMode; authSource: AuthSettingSource; gssapiService?: string; gssapiProtection?: GssapiProtectionRequirement;
   profile?: string; configPath: string; bindPasswordSource?: string; credentialsConfigured: boolean;
   credentials?: Readonly<{ dn: string; password: string }>;
@@ -105,6 +105,21 @@ function envProfile(flagUrl?: string): Profile | undefined {
     flavor: process.env.LDAP_AXI_FLAVOR as ServerFlavor | undefined, gssapiService: process.env.LDAP_AXI_GSSAPI_SERVICE,
     gssapiProtection: process.env.LDAP_AXI_GSSAPI_PROTECTION === undefined ? undefined : parseProtectionRequirement(process.env.LDAP_AXI_GSSAPI_PROTECTION) };
 }
+function directoryOrigin(value: string): string {
+  const url = new URL(value);
+  const scheme = url.protocol.toLowerCase();
+  return `${scheme}//${url.hostname.toLowerCase()}:${url.port || (scheme === "ldaps:" ? "636" : "389")}`;
+}
+function originMismatch(message: string, help: string[]): CliError {
+  return new CliError("CREDENTIAL_ORIGIN_MISMATCH", message, [...help, "To bind to another server with a password, create a profile for that server with its own url, bindDn and bindPassword, then pass --profile <name>"]);
+}
+function assertStoredOrigin(stored: Profile, fromEnv: boolean, overrides: SettingsOverrides, url: string | undefined): void {
+  if (!stored.url) throw originMismatch("an environment password is sent only to LDAP_AXI_URL, which is not set", ["Set LDAP_AXI_URL beside LDAP_AXI_BIND_PASSWORD; --url cannot supply the endpoint for an environment password"]);
+  const source = fromEnv ? "LDAP_AXI_URL" : "the profile url";
+  if (url !== undefined && directoryOrigin(url) !== directoryOrigin(stored.url)) throw originMismatch(`a stored password is sent only to the scheme, host and port of ${source}`, ["Drop --url to use the stored server, or pass --url with the same scheme, host and port"]);
+  if (overrides.caFile !== undefined && overrides.caFile !== stored.caFile) throw originMismatch("--ca-file cannot change the trust that carries a stored password", ["Drop --ca-file, or set caFile beside the password"]);
+  if (overrides.tlsNoVerify) throw originMismatch("--tls-no-verify cannot carry a stored password", ["Drop --tls-no-verify, and set caFile beside the password to trust a private CA"]);
+}
 async function rejectLegacyCredentials(): Promise<void> {
   const file = paths().credentials;
   try { await lstat(file); }
@@ -140,13 +155,14 @@ export async function resolveSettings(overrides: SettingsOverrides, redactor = n
   const configured = Boolean(dn || selected.bindPassword);
   let password: string | undefined;
   if (auth === "simple") {
+    if (configured) assertStoredOrigin(selected, fromEnv, overrides, url);
     password = await resolveSecret(ref, redactor);
     if (Boolean(dn) !== Boolean(password)) throw new CliError("CREDENTIAL_INCOMPLETE", "simple authentication requires both bindDn and bindPassword", [`Supply the complete credential pair; password source: ${secretSource(ref)}`]);
     if (!dn || !password) throw new CliError("AUTH_REQUIRED", "simple authentication requires bindDn and a bindPassword SecretRef");
   }
   if (settings.flavor !== undefined && !["ad", "adlds", "ldapv3"].includes(settings.flavor)) invalid("flavor must be ad, adlds, or ldapv3");
   if (settings.gssapiService !== undefined && !settings.gssapiService) invalid("gssapiService must be non-empty");
-  return { url, base: settings.base, pageSize: settings.pageSize, caFile: settings.caFile, startTls: settings.startTls ?? false,
+  return { url, base: settings.base, pageSize: settings.pageSize, caFile: settings.caFile, startTls: settings.startTls ?? false, tlsNoVerify: overrides.tlsNoVerify ?? false,
     tlsMaxVersion: settings.tlsMaxVersion, flavor: settings.flavor, auth, authSource, gssapiService: settings.gssapiService, gssapiProtection: settings.gssapiProtection,
     profile: name, configPath: path, bindPasswordSource: configured || auth === "simple" ? secretSource(ref) : undefined, credentialsConfigured: configured,
     credentials: dn && password ? { dn, password } : undefined,

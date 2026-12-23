@@ -18,6 +18,10 @@ function run(args: readonly string[], transport: typeof transports[number], auth
   if (auth === "ambient") {
     delete env.LDAP_AXI_BIND_DN;
     delete env.LDAP_AXI_BIND_PASSWORD;
+  } else {
+    env.LDAP_AXI_URL = transport.args[1];
+    if (transport.name !== "plain") env.LDAP_AXI_CA_FILE = ca;
+    if (transport.name === "StartTLS") env.LDAP_AXI_START_TLS = "true";
   }
   const flags = auth === "simple" ? ["--auth", "simple", ...(transport.name === "plain" ? ["--insecure-plaintext"] : [])] : [];
   const result = spawnSync(process.execPath, [cli, ...args, "--base", base, ...transport.args, ...flags], { encoding: "utf8", env, timeout: 30_000 });

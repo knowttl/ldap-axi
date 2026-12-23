@@ -188,6 +188,8 @@ vacuous mode test.
   A flag-registration guard rejects any flag whose name looks like a secret, and a test asserts declaring
   `--bind-password` throws.
 - A half credential pair is `CREDENTIAL_INCOMPLETE` when resolving an env profile or simple authentication; no other source is consulted as a fallback, and ambient auth leaves file-profile passwords unresolved (§11.1).
+- A stored password is bound to the origin stored beside it: `resolveSettings` refuses a different scheme, host or port, a different `--ca-file`, and `--tls-no-verify` with `CREDENTIAL_ORIGIN_MISMATCH` before the secret is read.
+  An environment password needs `LDAP_AXI_URL`, and `--url` alone never supplies its endpoint (§11.1).
 - Anonymous bind is explicit via `--anonymous`, never a silent fallback when a credential fails to resolve.
 - `userPassword` and `unicodePwd` are on a never-request denylist; naming one in `--attributes` is refused.
 - No credential, password, DN from a real directory, SID, GUID, or captured directory content belongs in this

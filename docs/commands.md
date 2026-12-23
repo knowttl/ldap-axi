@@ -65,14 +65,14 @@ Usage: ldap-axi entry search [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -115,14 +115,14 @@ Usage: ldap-axi user list [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -161,14 +161,14 @@ Usage: ldap-axi user show <identifier-or-dn> [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -194,14 +194,14 @@ Usage: ldap-axi user groups <identifier-or-dn> [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -228,14 +228,14 @@ Usage: ldap-axi group list [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -268,14 +268,14 @@ Usage: ldap-axi group show <identifier-or-dn> [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -300,14 +300,14 @@ Usage: ldap-axi group members <identifier-or-dn> [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -334,14 +334,14 @@ Usage: ldap-axi computer list [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -374,14 +374,14 @@ Usage: ldap-axi computer show <identifier-or-dn> [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -406,14 +406,14 @@ Usage: ldap-axi auth status [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -435,14 +435,14 @@ Usage: ldap-axi server [flags]
 Flags:
   --help  show this help
   --config  <path> select a credential-standard config file (default: LDAP_AXI_CONFIG, then platform config directory)
-  --url  <ldap[s]://host:port> directory URL (default: environment or config)
+  --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots)
+  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
-  --tls-no-verify  disable certificate verification (default: false)
+  --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false)
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)

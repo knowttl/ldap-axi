@@ -138,7 +138,7 @@ test("bounded multivalue output reports truncation and the original count", asyn
 
 for (const rejectedBind of [false, true]) test(`configured home uses the sealed client against a synthetic LDAP server (${rejectedBind ? "failed bind" : "live preview"})`, { timeout: 5000 }, async () => {
   const base = "dc=example,dc=test";
-  const previous = { dn: process.env.LDAP_AXI_BIND_DN, password: process.env.LDAP_AXI_BIND_PASSWORD };
+  const previous = { url: process.env.LDAP_AXI_URL, dn: process.env.LDAP_AXI_BIND_DN, password: process.env.LDAP_AXI_BIND_PASSWORD };
   process.env.LDAP_AXI_BIND_DN = `cn=reader,${base}`;
   process.env.LDAP_AXI_BIND_PASSWORD = "synthetic-home-wire-canary";
   const operations: number[] = [];
@@ -167,6 +167,7 @@ for (const rejectedBind of [false, true]) test(`configured home uses the sealed 
   });
   try {
     const port = await listening(server);
+    process.env.LDAP_AXI_URL = `ldap://127.0.0.1:${port}`;
     const result = await run(["--url", `ldap://127.0.0.1:${port}`, "--auth", "simple", "--insecure-plaintext", "--config", "test/nonexistent-config.json"]);
     assert.equal(result.exitCode, 0, result.stdout);
     assert.match(result.stdout, rejectedBind ? /offline_reason: AUTH_FAILED/ : /connection: live/);
@@ -175,6 +176,7 @@ for (const rejectedBind of [false, true]) test(`configured home uses the sealed 
     assert.equal(operations.filter(tag => tag === 0x63).length, rejectedBind ? 0 : 2);
     if (!rejectedBind) { assert.match(result.stdout, /cn=preview/); assert.match(result.stdout, /1 of 1 total/); }
   } finally {
+    if (previous.url === undefined) delete process.env.LDAP_AXI_URL; else process.env.LDAP_AXI_URL = previous.url;
     if (previous.dn === undefined) delete process.env.LDAP_AXI_BIND_DN; else process.env.LDAP_AXI_BIND_DN = previous.dn;
     if (previous.password === undefined) delete process.env.LDAP_AXI_BIND_PASSWORD; else process.env.LDAP_AXI_BIND_PASSWORD = previous.password;
     server.close();

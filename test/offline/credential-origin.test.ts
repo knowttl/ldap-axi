@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { fakeLdap, localhostCertificate, runCli, type FakeLdap } from "../support/fake-ldap.js";
+
+const SECRET = "synthetic-origin-canary";
+const BIND_DN = "cn=reader,dc=example,dc=test";
+
+type Home = Readonly<{ root: string; env: NodeJS.ProcessEnv; save: (profiles: Record<string, unknown>) => Promise<string> }>;
+
+async function withHome(body: (home: Home) => Promise<void>): Promise<void> {
+  const root = await mkdtemp(join(tmpdir(), "ldap-axi-origin-"));
+  const directory = join(root, "config", "ldap-axi");
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("LDAP_AXI_") && !["NODE_EXTRA_CA_CERTS", "KRB5_CONFIG", "KRB5CCNAME"].includes(key)));
+  Object.assign(env, { HOME: root, USERPROFILE: root, APPDATA: join(root, "config"), LOCALAPPDATA: join(root, "state"), XDG_CONFIG_HOME: join(root, "config"), XDG_STATE_HOME: join(root, "state"), TMPDIR: root });
+  const config = join(directory, "config.json");
+  try {
+    await body({ root, env, save: async profiles => { await writeFile(config, JSON.stringify({ version: 1, profiles }), { mode: 0o600 }); return config; } });
+  } finally { await rm(root, { recursive: true, force: true }); }
+}
+
+async function passwordFile(home: Home): Promise<string> {
+  const file = join(home.root, "bind-password");
+  await writeFile(file, SECRET, { mode: 0o600 });
+  return file;
+}
+
+function assertNoSecretLeft(server: FakeLdap): void {
+  assert.equal(server.connections(), 0, "the refused invocation opened a connection");
+  assert.equal(server.binds.some(bind => bind.password === SECRET), false, "the stored password reached a server the caller chose");
+}
+
+function assertRefused(result: { status: number | null; stdout: string; stderr: string }, help: RegExp): void {
+  assert.equal(result.status, 2, result.stdout + result.stderr);
+  assert.match(result.stdout, /^code: CREDENTIAL_ORIGIN_MISMATCH$/m);
+  assert.match(result.stdout, help);
+  assert.doesNotMatch(result.stdout + result.stderr, new RegExp(SECRET));
+}
+
+const COMMANDS: readonly (readonly string[])[] = [["user", "list", "--limit", "1"], ["entry", "search", "--base", "", "--scope", "base"], ["server"], ["auth", "status"], ["auth", "status", "--offline"], []];
+
+test("a profile's stored password never reaches a server named with --url", async () => {
+  const stored = await fakeLdap(); const chosen = await fakeLdap();
+  try {
+    await withHome(async home => {
+      await home.save({ corp: { url: `ldap://127.0.0.1:${stored.port}`, auth: "simple", bindDn: BIND_DN, bindPassword: { file: await passwordFile(home) } } });
+      for (const command of COMMANDS) {
+        for (const url of [`ldap://127.0.0.1:${chosen.port}`, `ldap://localhost:${stored.port}`]) {
+          const result = await runCli([...command, "--profile", "corp", "--url", url, "--insecure-plaintext"], home.env);
+          assertRefused(result, /create a profile for that server/);
+        }
+      }
+      assertNoSecretLeft(chosen);
+      assertNoSecretLeft(stored);
+    });
+  } finally { await stored.close(); await chosen.close(); }
+});
+
+test("the refusal happens before the stored secret source is read", async () => {
+  const chosen = await fakeLdap();
+  try {
+    await withHome(async home => {
+      await home.save({ corp: { url: "ldaps://directory.example.test", auth: "simple", bindDn: BIND_DN, bindPassword: { env: "LDAP_AXI_ORIGIN_TEST_UNSET" } } });
+      assertRefused(await runCli(["server", "--profile", "corp", "--url", `ldap://127.0.0.1:${chosen.port}`, "--insecure-plaintext"], home.env), /create a profile for that server/);
+      assertNoSecretLeft(chosen);
+    });
+  } finally { await chosen.close(); }
+});
+
+test("the stored origin with the stored security still binds with the stored password", async () => {
+  const stored = await fakeLdap();
+  try {
+    await withHome(async home => {
+      await home.save({ corp: { url: `ldap://127.0.0.1:${stored.port}`, auth: "simple", bindDn: BIND_DN, bindPassword: { file: await passwordFile(home) } } });
+      for (const extra of [[], ["--url", `LDAP://127.0.0.1:${stored.port}`]]) {
+        const result = await runCli(["server", "--profile", "corp", "--insecure-plaintext", ...extra], home.env);
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        assert.match(result.stderr, /cleartext/);
+      }
+      assert.deepEqual(stored.binds.map(bind => [bind.dn, bind.password]), [[BIND_DN, SECRET], [BIND_DN, SECRET]]);
+    });
+  } finally { await stored.close(); }
+});
+
+test("a caller cannot weaken the verified TLS that carries a stored password", async () => {
+  const certificate = localhostCertificate(); const other = localhostCertificate();
+  const stored = await fakeLdap({ certificate });
+  try {
+    await withHome(async home => {
+      const caFile = join(home.root, "stored-ca.pem"); const otherCa = join(home.root, "other-ca.pem");
+      await writeFile(caFile, certificate.cert); await writeFile(otherCa, other.cert);
+      await home.save({ corp: { url: `ldaps://127.0.0.1:${stored.port}`, caFile, auth: "simple", bindDn: BIND_DN, bindPassword: { file: await passwordFile(home) } } });
+      assertRefused(await runCli(["server", "--profile", "corp", "--tls-no-verify"], home.env), /--tls-no-verify/);
+      assertRefused(await runCli(["server", "--profile", "corp", "--ca-file", otherCa], home.env), /--ca-file/);
+      assertRefused(await runCli(["server", "--profile", "corp", "--url", `ldap://127.0.0.1:${stored.port}`, "--insecure-plaintext"], home.env), /create a profile for that server/);
+      assertNoSecretLeft(stored);
+      for (const extra of [[], ["--ca-file", caFile], ["--ca-only"], ["--tls-max-version", "1.2"]]) {
+        const result = await runCli(["server", "--profile", "corp", ...extra], home.env);
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        assert.match(result.stdout, /^tls_verified: true$/m);
+      }
+      assert.deepEqual(stored.binds.map(bind => [bind.password, bind.tls]), Array.from({ length: 4 }, () => [SECRET, true]));
+    });
+  } finally { await stored.close(); }
+});
+
+test("an environment password needs its URL in the environment", async () => {
+  const stored = await fakeLdap(); const chosen = await fakeLdap();
+  try {
+    await withHome(async home => {
+      const credential = { LDAP_AXI_AUTH: "simple", LDAP_AXI_BIND_DN: BIND_DN, LDAP_AXI_BIND_PASSWORD: SECRET };
+      const flagOnly = await runCli(["server", "--url", `ldap://127.0.0.1:${chosen.port}`, "--insecure-plaintext"], { ...home.env, ...credential });
+      assertRefused(flagOnly, /LDAP_AXI_URL/);
+      const elsewhere = await runCli(["server", "--url", `ldap://127.0.0.1:${chosen.port}`, "--insecure-plaintext"], { ...home.env, ...credential, LDAP_AXI_URL: `ldap://127.0.0.1:${stored.port}` });
+      assertRefused(elsewhere, /create a profile for that server/);
+      assertNoSecretLeft(chosen);
+      const paired = await runCli(["server", "--insecure-plaintext"], { ...home.env, ...credential, LDAP_AXI_URL: `ldap://127.0.0.1:${stored.port}` });
+      assert.equal(paired.status, 0, paired.stdout + paired.stderr);
+      assert.deepEqual(stored.binds.map(bind => bind.password), [SECRET]);
+    });
+  } finally { await stored.close(); await chosen.close(); }
+});
+
+test("--url and --insecure-plaintext stay usable when no stored password is involved", async () => {
+  const chosen = await fakeLdap();
+  try {
+    await withHome(async home => {
+      await home.save({ corp: { url: "ldaps://directory.example.test" } });
+      const result = await runCli(["server", "--profile", "corp", "--url", `ldap://127.0.0.1:${chosen.port}`, "--insecure-plaintext", "--anonymous"], home.env);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(chosen.binds.some(bind => bind.password), false);
+      assert.ok(chosen.connections() >= 1);
+    });
+  } finally { await chosen.close(); }
+});

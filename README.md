@@ -128,7 +128,7 @@ See [configuration](docs/configuration.md) for flags, profile keys, precedence, 
 | `LDAP_AXI_PAGE_SIZE` | 1..1000; profile or 1000 for AD/AD LDS, 500 otherwise |
 | `LDAP_AXI_GSSAPI_SERVICE` | Service principal; profile or `ldap@URL-host` on Linux, `ldap/URL-host` on Windows |
 | `LDAP_AXI_GSSAPI_PROTECTION` | Scheme-required layer assertion; profile or scheme selection |
-| `LDAP_AXI_BIND_DN`, `LDAP_AXI_BIND_PASSWORD` | Simple-bind identity and secret; no default identity |
+| `LDAP_AXI_BIND_DN`, `LDAP_AXI_BIND_PASSWORD` | Simple-bind identity and secret; no default identity. The secret is sent only to `LDAP_AXI_URL` |
 | `LDAP_AXI_CREDENTIALS_FILE` | Legacy detection path; config directory's `credentials.env`, rejected if found without config |
 | `LDAP_AXI_READ_ONLY` | Boolean compatibility setting; always read-only |
 | `LDAP_AXI_GSSAPI_TRACE` | Redacted timing diagnostics on stderr when `1`; disabled otherwise |

@@ -79,6 +79,7 @@ docker exec --interactive "$client_container" bash -c "kinit Administrator@$real
 docker exec \
   --env LDAP_AXI_LOCAL_DIRECTORY=1 \
   --env "LDAP_AXI_URL=ldaps://$dc_host:636" \
+  --env "LDAP_AXI_CA_FILE=/tmp/ca.pem" \
   --env "LDAP_AXI_LOCAL_DIRECTORY_CA=/tmp/ca.pem" \
   --env "LDAP_AXI_LOCAL_DIRECTORY_BASE=$base" \
   --env "LDAP_AXI_BIND_DN=CN=Administrator,CN=Users,$base" \
