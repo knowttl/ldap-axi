@@ -17,7 +17,7 @@ type WorkflowStep = {
   if?: string;
   run?: string;
 };
-type WorkflowJob = { needs?: string | string[]; if?: string; steps: WorkflowStep[] };
+type WorkflowJob = { needs?: string | string[]; if?: string; permissions?: Record<string, string>; steps: WorkflowStep[] };
 
 async function fixture(pullRequests: PullRequest[] = []) {
   const events: unknown[] = [];
@@ -136,14 +136,17 @@ test("native release promotion depends on staged package consumption", async () 
   assert.equal(workflow.on.workflow_dispatch.inputs.tag.required, true);
   assert.deepEqual(workflow.concurrency, { group: "native-release-${{ inputs.tag || github.ref_name }}", "cancel-in-progress": false });
   const jobs = workflow.jobs as Record<string, WorkflowJob>;
-  assert.deepEqual(jobs["release-stage"].needs, ["release-plan", "linux-current-load", "windows-build-test"]);
+  assert.deepEqual(jobs["release-stage"].needs, ["release-plan", "verify", "linux-current-load", "windows-build-test"]);
   assert.deepEqual(jobs["release-consume"].needs, ["release-plan", "release-stage"]);
-  assert.deepEqual(jobs["release-publish"].needs, ["release-plan", "release-consume"]);
+  assert.deepEqual(jobs["release-publish"].needs, ["release-plan", "verify", "release-consume"]);
+  assert.deepEqual(jobs.verify.permissions, { contents: "read" });
+  assert.equal(jobs.verify.steps.find(step => step.uses === "actions/checkout@v4")?.with?.["persist-credentials"], false);
+  assert.equal(jobs.verify.steps.at(-1)?.run, "npm run verify");
   for (const [name, job] of Object.entries(jobs)) {
     if (name === "release-plan") continue;
     const checkout = job.steps.find(step => step.uses === "actions/checkout@v4");
     assert.equal(checkout?.with?.ref, "${{ needs.release-plan.outputs.sha }}", name);
-    if (name === "linux-build-test" || name === "windows-build-test") assert.equal(job.if, "needs.release-plan.outputs.active == 'true'");
+    if (name === "verify" || name === "linux-build-test" || name === "windows-build-test") assert.equal(job.if, "needs.release-plan.outputs.active == 'true'");
   }
   const stage = jobs["release-stage"].steps;
   assert.deepEqual(stage.find(step => step.name === "Pin release digests in package manifest")?.env, {

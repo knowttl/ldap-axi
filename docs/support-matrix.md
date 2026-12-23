@@ -158,6 +158,11 @@ The tag must also match the package version at that commit.
 All entry points share one concurrency group per tag; after those checks, a public release is a no-op.
 See [Release changes](../CONTRIBUTING.md#release-changes) for commit conventions, curated notes, and recovery.
 Release candidates are configured as drafts with exact `v<package-version>` tags and no component prefix.
+Before anything is staged, attested or published, the native prebuild workflow's `verify` job runs the merge gate, `npm run verify`, on the exact release commit and must pass.
+It runs on Ubuntu 24.04 with the Kerberos development headers installed, so the forced-source provider tests run rather than skip, and it has read-only repository access and no publishing identity or secrets.
+If `verify` fails, nothing is staged or published and the GitHub release remains in draft.
+Re-run the failed jobs when the failure came from the runner rather than the code.
+Otherwise fix the cause on `main` and release a new version, because a recovery dispatch verifies the existing tag's source again.
 The native prebuild workflow validates and pins both build-job digests, packs the package, attests the binaries and the package, and stages the matching assets on the draft release.
 Recovery reuses the staged archive, binaries, and digests only when all required assets are present and exactly one package archive exists; partial uploads are rebuilt and restaged, and ambiguous archives are rejected.
 After the Windows clean consumer succeeds, the workflow publishes the exact tested archive with `npm publish <archive> --access public --provenance` using the configured `NPM_TOKEN` secret, then promotes the GitHub release from draft to public.
