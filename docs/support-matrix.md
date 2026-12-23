@@ -65,15 +65,15 @@ development headers; Windows source builds need node-gyp, MSVC, and the Windows 
 
 ### Installing a GitHub release archive
 
-Download the published `knowttl-ldap-axi-0.1.5.tgz` from the
-[GitHub release](https://github.com/knowttl/ldap-axi/releases/tag/v0.1.5), then run the following from the download directory with Node `>=24.11.0`.
+Download the published `knowttl-ldap-axi-<version>.tgz` from the
+[latest GitHub release](https://github.com/knowttl/ldap-axi/releases/latest), then run the following from the download directory with Node `>=24.11.0`.
 Use the packaged `.tgz` asset, which contains the release-pinned native digests; GitHub's automatically generated source archives and a source checkout do not contain the Windows release digest.
 
 Windows x64 (PowerShell):
 
 ```powershell
 $env:LDAP_AXI_NATIVE_MODE = 'prebuild'
-npm install --global ./knowttl-ldap-axi-0.1.5.tgz
+npm install --global (Resolve-Path ./knowttl-ldap-axi-*.tgz).Path
 Remove-Item Env:LDAP_AXI_NATIVE_MODE
 ldap-axi auth status --offline
 ```
@@ -81,7 +81,7 @@ ldap-axi auth status --offline
 Linux glibc x64:
 
 ```sh
-LDAP_AXI_NATIVE_MODE=prebuild npm install --global ./knowttl-ldap-axi-0.1.5.tgz
+LDAP_AXI_NATIVE_MODE=prebuild npm install --global ./knowttl-ldap-axi-*.tgz
 ldap-axi auth status --offline
 ```
 
@@ -103,7 +103,7 @@ See [the README](../README.md) for the npm package name and common installation 
 The 0.1.0 bootstrap package retains the source tree's bundled Linux prebuild and Linux-only digest manifest.
 It does not provide a compiler-free Windows native installation: without a pinned Windows manifest entry, automatic mode needs MSVC and the Windows SDK for its source fallback.
 Publishing Windows release assets later cannot add a digest to an already-published npm package.
-Version 0.1.5 contains both release-pinned digests and supports the same compiler-free installation as the [release-packed archive](#installing-a-github-release-archive).
+Version 0.1.5 and later contain both release-pinned digests and supports the same compiler-free installation as the [release-packed archive](#installing-a-github-release-archive).
 
 ## Linux runtime libraries, and the Nix/WSL hazard
 
