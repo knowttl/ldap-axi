@@ -208,3 +208,38 @@ test("simple authentication with no configured credential never reads the defaul
     assert.match(result.stdout, /^code: AUTH_REQUIRED$/m);
   });
 });
+
+test("whitespace or control characters around a URL are a validation error, not a connection", async () => {
+  const chosen = await fakeLdap();
+  try {
+    await withHome(async home => {
+      for (const url of [` ldap://@127.0.0.1:${chosen.port}`, `ldap://@127.0.0.1:${chosen.port} `, `ldap://@\t127.0.0.1:${chosen.port}`, `ldap://127.0.0.1:${chosen.port}\n`]) {
+        const result = await runCli(["server", "--url", url, "--insecure-plaintext", "--anonymous"], home.env);
+        assert.equal(result.status, 2, result.stdout + result.stderr);
+        assert.match(result.stdout, /^code: VALIDATION_ERROR$/m);
+        assert.match(result.stdout, /--url must not contain whitespace or control characters/);
+      }
+      const stored = await runCli(["server", "--url", `ldap://127.0.0.1:${chosen.port}`, "--insecure-plaintext"], { ...home.env, LDAP_AXI_URL: `ldap://@127.0.0.1:${chosen.port} `, LDAP_AXI_AUTH: "simple", LDAP_AXI_BIND_DN: BIND_DN, LDAP_AXI_BIND_PASSWORD: SECRET });
+      assert.equal(stored.status, 1, stored.stdout + stored.stderr);
+      assert.match(stored.stdout, /^code: CONFIG_INVALID$/m);
+      assert.equal(chosen.connections(), 0);
+    });
+  } finally { await chosen.close(); }
+});
+
+test("an invalid LDAP_AXI_CA_FILE keeps its recovery help", async () => {
+  await withHome(async home => {
+    const result = await runCli(["auth", "status", "--offline"], { ...home.env, LDAP_AXI_URL: "ldaps://directory.example.test", LDAP_AXI_CA_FILE: "ca.pem" });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /^code: CONFIG_INVALID$/m);
+    assert.match(result.stdout, /^help\[1\]: "Use an absolute (?:drive )?path/m);
+  });
+});
+
+test("an explicit --config never depends on LDAP_AXI_CONFIG", async () => {
+  await withHome(async home => {
+    const result = await runCli(["auth", "status", "--offline", "--config", join(home.root, "absent.json"), "--url", "ldaps://directory.example.test"], { ...home.env, LDAP_AXI_CONFIG: "relative.json", LDAP_AXI_CONFIG_FILE: "relative.json" });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /^url: "?ldaps:\/\/directory\.example\.test"?$/m);
+  });
+});

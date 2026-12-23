@@ -25,6 +25,7 @@ const PROFILE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const PROFILE_KEYS = ["url", "base", "pageSize", "caFile", "startTls", "tlsMaxVersion", "flavor", "auth", "gssapiService", "gssapiProtection", "bindDn", "bindPassword"];
 
 export function validateDirectoryUrl(value: string, source = "--url"): string {
+  if ([...value].some(character => character.charCodeAt(0) <= 0x20 || character.charCodeAt(0) === 0x7f)) throw new CliError("VALIDATION_ERROR", `${source} must not contain whitespace or control characters`);
   let url: URL;
   try { url = new URL(value); } catch { throw new CliError("VALIDATION_ERROR", `${source} must be a valid LDAP URL`); }
   if (url.protocol !== "ldaps:" && url.protocol !== "ldap:") throw new CliError("VALIDATION_ERROR", `${source} must use ldap:// or ldaps://`);
@@ -58,9 +59,9 @@ function configDirectory(): string {
   const xdg = process.env.XDG_CONFIG_HOME;
   return join(xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".config"), "ldap-axi");
 }
+function legacyCredentialsPath(): string { return process.env.LDAP_AXI_CREDENTIALS_FILE ?? join(configDirectory(), "credentials.env"); }
 export function paths(explicit?: string): Readonly<{ config: string; credentials: string }> {
-  const directory = configDirectory();
-  return { config: explicit ?? absoluteEnvPath("LDAP_AXI_CONFIG") ?? absoluteEnvPath("LDAP_AXI_CONFIG_FILE") ?? join(directory, "config.json"), credentials: process.env.LDAP_AXI_CREDENTIALS_FILE ?? join(directory, "credentials.env") };
+  return { config: explicit ?? absoluteEnvPath("LDAP_AXI_CONFIG") ?? absoluteEnvPath("LDAP_AXI_CONFIG_FILE") ?? join(configDirectory(), "config.json"), credentials: legacyCredentialsPath() };
 }
 function object(value: unknown): value is Record<string, unknown> { return Boolean(value) && typeof value === "object" && !Array.isArray(value); }
 function invalid(message: string): never { throw new CliError("CONFIG_INVALID", message); }
@@ -112,7 +113,7 @@ function envProfile(flagUrl?: string): Profile | undefined {
   try {
     if (url) validateDirectoryUrl(url, "LDAP_AXI_URL");
     if (process.env.LDAP_AXI_CA_FILE !== undefined) validateCaFile(process.env.LDAP_AXI_CA_FILE, "LDAP_AXI_CA_FILE");
-  } catch (error) { invalid((error as Error).message); }
+  } catch (error) { if (error instanceof CliError) throw new CliError("CONFIG_INVALID", error.message, error.help); throw error; }
   // Ambient auth needs no password; a non-secret flag may supply the endpoint.
   const pageSize = process.env.LDAP_AXI_PAGE_SIZE;
   return { url, bindDn: dn, bindPassword: password === undefined ? undefined : { env: "LDAP_AXI_BIND_PASSWORD" }, auth: auth === undefined ? undefined : parseAuthMode(auth, "LDAP_AXI_AUTH"),
@@ -137,7 +138,7 @@ function assertStoredOrigin(stored: Profile, fromEnv: boolean, overrides: Settin
   if (overrides.tlsNoVerify) throw originMismatch("--tls-no-verify cannot carry a stored password", ["Drop --tls-no-verify, and set caFile beside the password to trust a private CA"]);
 }
 async function rejectLegacyCredentials(): Promise<void> {
-  const file = paths().credentials;
+  const file = legacyCredentialsPath();
   try { await lstat(file); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return; throw error; }
   throw new CliError("CONFIG_MOVED", `legacy credentials file at ${file} is no longer read`, ["Move the password to a private UTF-8 file and reference it with bindPassword: {file: absolutePath} in a version 1 profile; remove credentials.env"]);
