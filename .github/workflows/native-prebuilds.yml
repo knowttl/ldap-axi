@@ -46,6 +46,24 @@ jobs:
           RELEASE_SHA: ${{ inputs.sha }}
           GH_TOKEN: ${{ github.token }}
 
+  verify:
+    needs: release-plan
+    if: needs.release-plan.outputs.active == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - run: sudo apt-get update && sudo apt-get install --yes libkrb5-dev
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.11.0
+      - run: npm run verify
+
   linux-build-test:
     needs: release-plan
     if: needs.release-plan.outputs.active == 'true'
@@ -130,7 +148,7 @@ jobs:
           if-no-files-found: error
 
   release-stage:
-    needs: [release-plan, linux-current-load, windows-build-test]
+    needs: [release-plan, verify, linux-current-load, windows-build-test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -215,7 +233,7 @@ jobs:
           node --test --test-name-pattern="compiler-free packed consumers use the verified prebuild" dist/test/offline/package.test.js
 
   release-publish:
-    needs: [release-plan, release-consume]
+    needs: [release-plan, verify, release-consume]
     runs-on: ubuntu-latest
     permissions:
       contents: write
