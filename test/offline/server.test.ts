@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import test from "node:test";
 import { run } from "../../src/cli.js";
 import { CliError, type ServerFlavor } from "../../src/core.js";
@@ -117,7 +118,7 @@ test("server rejects unknown flags and positionals before connecting and serves 
 
 async function isolated<T>(body: () => Promise<T>): Promise<T> {
   const environment = {
-    LDAP_AXI_CONFIG: "test/nonexistent-config.json", LDAP_AXI_CREDENTIALS_FILE: "test/nonexistent-credentials.env",
+    LDAP_AXI_CONFIG: join(process.cwd(), "test", "nonexistent-config.json"), LDAP_AXI_CREDENTIALS_FILE: "test/nonexistent-credentials.env",
     LDAP_AXI_URL: undefined, LDAP_AXI_BIND_DN: undefined, LDAP_AXI_BIND_PASSWORD: undefined,
     LDAP_AXI_AUTH: undefined, LDAP_AXI_PROFILE: undefined, LDAP_AXI_FLAVOR: undefined as ServerFlavor | undefined,
   };

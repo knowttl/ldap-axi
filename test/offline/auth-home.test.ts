@@ -185,7 +185,7 @@ test("refusing unverified GSSAPI TLS does not warn that verification was disable
 for (const flavor of ["ad", "adlds", "ldapv3"] as const) {
   for (const auth of ["auto", "gssapi", "simple", "anonymous"] as const) {
     test(`configured home previews ${flavor} with ${auth} through the selected connection`, async () => {
-      await withEnvironment({ ...isolatedConfig(), ...(auth === "simple" ? { LDAP_AXI_BIND_DN: "cn=synthetic", LDAP_AXI_BIND_PASSWORD: "home-canary-password" } : {}) }, async () => {
+      await withEnvironment({ ...isolatedConfig(), ...(auth === "simple" ? { LDAP_AXI_URL: "ldaps://directory.example.test", LDAP_AXI_BIND_DN: "cn=synthetic", LDAP_AXI_BIND_PASSWORD: "home-canary-password" } : {}) }, async () => {
         const directory = new RecordedDirectory(flavor, [byFilter(["(objectClass=*)"], [entry(`cn=preview,${BASE}`, { cn: ["preview"], objectClass: ["container"] })])], { namingContexts: [BASE] });
         let closed = false;
         directory.close = async () => { closed = true; };

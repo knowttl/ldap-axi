@@ -83,6 +83,12 @@ Never paste passwords into shell commands or chat.
 A file SecretRef also works: `{"file":"/absolute/path/password"}` with mode `0600` or `0400` on POSIX and an absolute drive path on Windows.
 Windows ACL checks are reported as unchecked; the operator must restrict access.
 Ambient authentication leaves file-profile password references unresolved.
+A stored password is sent only to the scheme, host and port of the `url` stored beside it.
+A different `--url`, a different `--ca-file`, or `--tls-no-verify` with a stored password is refused with `CREDENTIAL_ORIGIN_MISMATCH` before the password is read.
+The same applies to the environment profile: `LDAP_AXI_BIND_PASSWORD` needs `LDAP_AXI_URL`, and `LDAP_AXI_CA_FILE` for a private CA.
+`caFile`, `LDAP_AXI_CA_FILE`, `--ca-file`, `LDAP_AXI_CONFIG` and `LDAP_AXI_CONFIG_FILE` must be absolute paths, so the working directory never decides which CA or config is trusted.
+To bind to another server with a password, create a profile for that server.
+`--url`, `--insecure-plaintext` and `--tls-no-verify` stay available for ambient and anonymous access.
 There is no password flag or `auth login` command.
 See the [credential schema](../axi-credential.schema.json) for allowed profile fields.
 
@@ -92,13 +98,13 @@ The [README environment table](../README.md#configuration) lists runtime variabl
 
 | Flag | Profile key | Behavior |
 | --- | --- | --- |
-| `--url` | `url` | Required directory endpoint for connected commands |
+| `--url` | `url` | Required directory endpoint for connected commands. With a stored password it must name the stored scheme, host and port |
 | `--base` | `base` | Otherwise naming-context discovery; disambiguate with `DC=example,DC=test` |
 | `--auth` | `auth` | `auto` (default), `gssapi`, or `simple` |
 | `--start-tls` | `startTls` | Upgrade `ldap://`; default false |
-| `--ca-file` | `caFile` | Absolute CA path; append to Node trust roots |
+| `--ca-file` | `caFile` | Absolute CA path; append to Node trust roots. With a stored password it must equal the stored `caFile` |
 | `--ca-only` | None | Replace trust roots with `--ca-file` certificates; default false |
-| `--tls-no-verify` | None | Disable certificate verification; default false |
+| `--tls-no-verify` | None | Disable certificate verification; default false. Refused with a stored password |
 | `--tls-max-version 1.2` | `tlsMaxVersion` | Optional TLS 1.2 cap; otherwise runtime maximum |
 | `--insecure-plaintext` | None | Permit unprotected LDAP; default false |
 | `--anonymous` | None | Explicit anonymous access; default false |

@@ -176,6 +176,7 @@ verify the attestation.
 | Claim | Evidence |
 | --- | --- |
 | Offline command surface, decoders, escaping, paging, TLS options, credential rules | `npm run verify`, wholly synthetic fixtures (`docs/design/v1.md` §18) |
+| A stored password never reaches a caller-chosen origin or a weakened connection | The real CLI against loopback fake LDAP and LDAPS servers that record every bind, with a synthetic password (`docs/design/v1.md` §11.1). The opt-in local-directory suites pair their environment passwords with `LDAP_AXI_URL` and `LDAP_AXI_CA_FILE` but have not been re-run for this change |
 | Version aliases, strict short flags, configured home and offline startup | Clean packed-install bin tests plus synthetic `Directory` fixtures across AD, AD LDS, LDAPv3 and all auth modes; controlled in-process LDAP tests prove one simple bind, read-only preview and failed-bind handling; no real-directory home verification is claimed |
 | Real AD flavor detection, paging, referral reporting, `objectSid`/`objectGUID`/FILETIME/`userAccountControl` decoding, `tokenGroups` membership | Proved against an ephemeral Samba AD DC by the opt-in `npm run test:local-directory` (`docs/design/v1.md` §18.4) |
 | Identifier-based `user show` / `group show` at an AD domain root, where the server returns continuation references | Offline regression only (`docs/design/v1.md` §5.5 rule 4, §18.5). The reference shape is the one `npm run test:local-directory` observes; no live re-proof is on record for the resolution path |
@@ -189,7 +190,7 @@ verify the attestation.
 | Server security-layer acceptance, protected-transport interoperability, Who Am I identity | **Not proved** by offline tests |
 
 The manual live smoke script (`npm run smoke:live -- --url ldaps://server:636`) requires a read-only directory
-credential and `LDAP_AXI_LIVE=1`, runs one fixed read-only sequence, writes a redacted evidence file outside
+credential, with `LDAP_AXI_URL` set to the same server and `LDAP_AXI_CA_FILE` set to any private CA when that credential is an environment password, and `LDAP_AXI_LIVE=1`, runs one fixed read-only sequence, writes a redacted evidence file outside
 this repository, stays outside `npm run verify`, and never runs automatically (`docs/design/v1.md` §19.5).
 The startup regression's remote `npx skills add` route and a new Windows packed-install run remain pending until those environments are exercised.
 Offline packed tests verify the shipped skill through explicit `setup --skill --hook` installation and `--check` for Claude, Codex and OpenCode.

@@ -34,6 +34,9 @@ Plain `ldap://` GSSAPI requires confidentiality and needs no plaintext override.
 LDAPS/StartTLS GSSAPI uses verified TLS with channel binding and no SASL security layer.
 
 Passwords come only from environment or file SecretRefs, never argv, inline config, or credential-bearing URLs.
+A stored password is sent only to the scheme, host and port stored beside it, over connection security no weaker than stored.
+A caller-supplied `--url` for another server, `--ca-file` other than the stored one, or `--tls-no-verify` is refused with `CREDENTIAL_ORIGIN_MISMATCH` before the password is read.
+To bind to another server with a password, create a profile for that server.
 Resolved passwords are redacted; directory data and configured identities are output intentionally.
 `userPassword` and `unicodePwd` are never requested, including through raw attributes.
 POSIX secret files must be private and owned by the current user; Windows ACL checks are reported as `unchecked (windows)` and remain the operator's responsibility.
