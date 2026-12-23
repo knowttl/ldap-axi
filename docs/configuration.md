@@ -86,6 +86,7 @@ Ambient authentication leaves file-profile password references unresolved.
 A stored password is sent only to the scheme, host and port of the `url` stored beside it.
 A different `--url`, a different `--ca-file`, or `--tls-no-verify` with a stored password is refused with `CREDENTIAL_ORIGIN_MISMATCH` before the password is read.
 The same applies to the environment profile: `LDAP_AXI_BIND_PASSWORD` needs `LDAP_AXI_URL`, and `LDAP_AXI_CA_FILE` for a private CA.
+`caFile`, `LDAP_AXI_CA_FILE`, `--ca-file`, `LDAP_AXI_CONFIG` and `LDAP_AXI_CONFIG_FILE` must be absolute paths, so the working directory never decides which CA or config is trusted.
 To bind to another server with a password, create a profile for that server.
 `--url`, `--insecure-plaintext` and `--tls-no-verify` stay available for ambient and anonymous access.
 There is no password flag or `auth login` command.

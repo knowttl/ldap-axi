@@ -3,10 +3,13 @@ import { CliError } from "./core.js";
 import { readPrivateFile } from "./private-file.js";
 
 export type SecretRef = Readonly<{ env: string } | { file: string }>;
+export function isAbsoluteLocalPath(path: string): boolean {
+  return process.platform === "win32" ? /^[A-Za-z]:[\\/]/.test(path) && win32.isAbsolute(path) : isAbsolute(path);
+}
 export function validateSecretRef(value: unknown, field: string): asserts value is SecretRef {
   if (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 1) {
     if ("env" in value && typeof value.env === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(value.env)) return;
-    if ("file" in value && typeof value.file === "string" && (process.platform === "win32" ? /^[A-Za-z]:[\\/]/.test(value.file) && win32.isAbsolute(value.file) : isAbsolute(value.file))) return;
+    if ("file" in value && typeof value.file === "string" && isAbsoluteLocalPath(value.file)) return;
   }
   throw new CliError("CONFIG_INVALID", `${field} must be a SecretRef, never an inline secret`, ["Use exactly one env name or absolute local file path; ldap-axi does not store secrets"]);
 }

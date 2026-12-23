@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createSign, generateKeyPairSync } from "node:crypto";
 import { createServer, type Server, type Socket } from "node:net";
+import { resolve as resolvePath } from "node:path";
 import tls from "node:tls";
 import { SaslFrameDecoder } from "../../src/directory/sasl-wire.js";
 
@@ -111,9 +112,9 @@ export async function fakeLdap(options: Readonly<{ certificate?: { key: string; 
   return { port, connections: () => connections, binds, close: () => new Promise(resolve => server.close(() => resolve())) };
 }
 
-export function runCli(args: readonly string[], env: NodeJS.ProcessEnv): Promise<{ status: number | null; stdout: string; stderr: string }> {
+export function runCli(args: readonly string[], env: NodeJS.ProcessEnv, cwd?: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["dist/src/cli.js", ...args], { env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [resolvePath("dist/src/cli.js"), ...args], { env, cwd, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = ""; let stderr = "";
     child.stdout.setEncoding("utf8").on("data", chunk => { stdout += chunk; });
     child.stderr.setEncoding("utf8").on("data", chunk => { stderr += chunk; });

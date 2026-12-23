@@ -115,7 +115,7 @@ See [configuration](docs/configuration.md) for flags, profile keys, precedence, 
 
 | Variable | Purpose and default when unset |
 | --- | --- |
-| `LDAP_AXI_CONFIG` | Config path; platform path above |
+| `LDAP_AXI_CONFIG` | Absolute config path; platform path above |
 | `LDAP_AXI_CONFIG_FILE` | Deprecated config-path alias; prefer `LDAP_AXI_CONFIG` |
 | `LDAP_AXI_PROFILE` | Named profile; selection described above |
 | `LDAP_AXI_URL` | Directory URL; profile or required for connected reads |
@@ -123,7 +123,7 @@ See [configuration](docs/configuration.md) for flags, profile keys, precedence, 
 | `LDAP_AXI_AUTH` | `auto`, `gssapi`, `simple`; profile or `auto` |
 | `LDAP_AXI_FLAVOR` | `ad`, `adlds`, `ldapv3`; profile or detection |
 | `LDAP_AXI_START_TLS` | Boolean StartTLS selection; profile or false |
-| `LDAP_AXI_CA_FILE` | Additional CA file; profile or Node trust roots |
+| `LDAP_AXI_CA_FILE` | Additional CA file as an absolute path; profile or Node trust roots |
 | `LDAP_AXI_TLS_MAX_VERSION` | Optional `1.2` cap; profile or runtime maximum |
 | `LDAP_AXI_PAGE_SIZE` | 1..1000; profile or 1000 for AD/AD LDS, 500 otherwise |
 | `LDAP_AXI_GSSAPI_SERVICE` | Service principal; profile or `ldap@URL-host` on Linux, `ldap/URL-host` on Windows |

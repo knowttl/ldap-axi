@@ -190,7 +190,7 @@ verify the attestation.
 | Server security-layer acceptance, protected-transport interoperability, Who Am I identity | **Not proved** by offline tests |
 
 The manual live smoke script (`npm run smoke:live -- --url ldaps://server:636`) requires a read-only directory
-credential, with `LDAP_AXI_URL` set to the same server when that credential is an environment password, and `LDAP_AXI_LIVE=1`, runs one fixed read-only sequence, writes a redacted evidence file outside
+credential, with `LDAP_AXI_URL` set to the same server and `LDAP_AXI_CA_FILE` set to any private CA when that credential is an environment password, and `LDAP_AXI_LIVE=1`, runs one fixed read-only sequence, writes a redacted evidence file outside
 this repository, stays outside `npm run verify`, and never runs automatically (`docs/design/v1.md` §19.5).
 The startup regression's remote `npx skills add` route and a new Windows packed-install run remain pending until those environments are exercised.
 Offline packed tests verify the shipped skill through explicit `setup --skill --hook` installation and `--check` for Claude, Codex and OpenCode.

@@ -101,7 +101,7 @@ Exit codes: 0 success, 2 usage/validation (including CREDENTIAL_INCOMPLETE and C
 | NOT_FOUND | Check identifier, base, flavor, and read visibility. |
 | PROFILE_NOT_FOUND / PROFILE_AMBIGUOUS | Select a configured profile explicitly. |
 | CONFIG_INVALID / CONFIG_INSECURE / CREDENTIAL_INCOMPLETE / AUTH_REQUIRED | Repair config, private-file permissions, or the complete approved credential pair before binding. |
-| CREDENTIAL_ORIGIN_MISMATCH | A stored password goes only to the URL and TLS stored beside it. Drop --url, --ca-file or --tls-no-verify, or ask the operator for a profile for that server. |
+| CREDENTIAL_ORIGIN_MISMATCH | A stored password goes only to the URL and TLS stored beside it. Drop --url, --ca-file or --tls-no-verify, set LDAP_AXI_URL beside an environment password, or ask the operator for a profile for that server. |
 | GSSAPI_UNAVAILABLE / GSSAPI_CREDENTIAL_UNAVAILABLE | Check provider/runtime installation or ambient credential availability. |
 | GSSAPI_PREPARATION_FAILED / GSSAPI_NEGOTIATION_FAILED | Inspect the reported target, credential, or protection problem; no fallback occurred. |
 | AUTH_FAILED / ACCOUNT_LOCKED / ACCOUNT_DISABLED / ACCOUNT_EXPIRED / PASSWORD_EXPIRED | Stop and escalate the account/credential problem; do not probe alternatives. |

@@ -68,11 +68,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -118,11 +118,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -164,11 +164,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -197,11 +197,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -231,11 +231,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -271,11 +271,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -303,11 +303,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -337,11 +337,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -377,11 +377,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -409,11 +409,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)
@@ -438,11 +438,11 @@ Flags:
   --url  <ldap[s]://host:port> directory URL (default: environment or config), and a stored password binds only to its own scheme, host and port
   --base  <dn> search base (default: environment, config, or server naming contexts)
   --start-tls  upgrade ldap:// using StartTLS (default: environment or config, otherwise false)
-  --ca-file  <pem> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
+  --ca-file  <absolute-pem-path> append a trusted CA (default: environment or config, otherwise bundled roots), refused with a stored password unless it matches the stored caFile
   --ca-only  trust only --ca-file certificates (default: false)
   --tls-no-verify  disable certificate verification (default: false), refused with a stored password
   --tls-max-version  <1.2> cap verified TLS to TLS 1.2 (default: environment or config, otherwise runtime maximum)
-  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap://
+  --insecure-plaintext  allow plaintext LDAP (default: false), and with a stored password only when its stored URL is plain ldap:// without startTls
   --anonymous  bind anonymously (default: false)
   --profile  <name> select a saved profile (default: environment profile, defaultProfile, or sole saved profile)
   --auth  <auto|gssapi|simple> authentication selection (default: auto; environment or config overrides)

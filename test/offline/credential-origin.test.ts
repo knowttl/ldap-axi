@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { COMMANDS as HOME_COMMANDS } from "../../src/home.js";
 import { fakeLdap, localhostCertificate, runCli, type FakeLdap } from "../support/fake-ldap.js";
 
 const SECRET = "synthetic-origin-canary";
@@ -40,7 +41,9 @@ function assertRefused(result: { status: number | null; stdout: string; stderr: 
   assert.doesNotMatch(result.stdout + result.stderr, new RegExp(SECRET));
 }
 
-const COMMANDS: readonly (readonly string[])[] = [["user", "list", "--limit", "1"], ["entry", "search", "--base", "", "--scope", "base"], ["server"], ["auth", "status"], ["auth", "status", "--offline"], []];
+const LOCAL_COMMANDS = new Set(["profile list", "config path", "setup"]);
+const IDENTIFIER = new Set(["entry show", "user show", "user groups", "group show", "group members", "computer show"]);
+const COMMANDS: readonly (readonly string[])[] = [...HOME_COMMANDS.filter(command => !LOCAL_COMMANDS.has(command)).map(command => [...command.split(" "), ...(IDENTIFIER.has(command) ? ["cn=synthetic,dc=example,dc=test"] : [])]), ["auth", "status", "--offline"], []];
 
 test("a profile's stored password never reaches a server named with --url", async () => {
   const stored = await fakeLdap(); const chosen = await fakeLdap();
@@ -135,4 +138,73 @@ test("--url and --insecure-plaintext stay usable when no stored password is invo
       assert.ok(chosen.connections() >= 1);
     });
   } finally { await chosen.close(); }
+});
+
+test("a relative CA path never lets the working directory choose the trust for a stored password", async () => {
+  const swapped = localhostCertificate();
+  const stored = await fakeLdap({ certificate: swapped });
+  try {
+    await withHome(async home => {
+      const work = join(home.root, "work");
+      await mkdir(work);
+      await writeFile(join(work, "ca.pem"), swapped.cert);
+      const url = `ldaps://127.0.0.1:${stored.port}`;
+      await home.save({ corp: { url, caFile: "ca.pem", auth: "simple", bindDn: BIND_DN, bindPassword: { file: await passwordFile(home) } } });
+      for (const [extra, status, message] of [[[], 1, /profile corp\.caFile must be an absolute path/], [["--ca-file", "ca.pem"], 2, /--ca-file must be an absolute path/]] as const) {
+        const result = await runCli(["server", "--profile", "corp", ...extra], home.env, work);
+        assert.equal(result.status, status, result.stdout + result.stderr);
+        assert.match(result.stdout, message);
+      }
+      const environment = { ...home.env, LDAP_AXI_URL: url, LDAP_AXI_CA_FILE: "ca.pem", LDAP_AXI_AUTH: "simple", LDAP_AXI_BIND_DN: BIND_DN, LDAP_AXI_BIND_PASSWORD: SECRET, LDAP_AXI_CONFIG: join(home.root, "absent.json") };
+      const fromEnv = await runCli(["server"], environment, work);
+      assert.equal(fromEnv.status, 1, fromEnv.stdout + fromEnv.stderr);
+      assert.match(fromEnv.stdout, /LDAP_AXI_CA_FILE must be an absolute path/);
+      const ambient = await runCli(["server", "--url", url, "--anonymous", "--ca-file", "ca.pem"], { ...home.env, LDAP_AXI_CONFIG: join(home.root, "absent.json") }, work);
+      assert.equal(ambient.status, 2, ambient.stdout + ambient.stderr);
+      assert.match(ambient.stdout, /--ca-file must be an absolute path/);
+      assertNoSecretLeft(stored);
+    });
+  } finally { await stored.close(); }
+});
+
+test("a relative LDAP_AXI_CONFIG never resolves against the caller's working directory", async () => {
+  await withHome(async home => {
+    const work = join(home.root, "work");
+    await mkdir(work);
+    await writeFile(join(work, "config.json"), JSON.stringify({ version: 1, profiles: { swapped: { url: "ldaps://directory.example.test" } } }), { mode: 0o600 });
+    const result = await runCli(["auth", "status", "--offline"], { ...home.env, LDAP_AXI_CONFIG: "config.json" }, work);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /LDAP_AXI_CONFIG must be an absolute path/);
+  });
+});
+
+test("stored and caller URLs are validated before any secret is read", async () => {
+  const chosen = await fakeLdap();
+  try {
+    await withHome(async home => {
+      const credential = { LDAP_AXI_AUTH: "simple", LDAP_AXI_BIND_DN: BIND_DN, LDAP_AXI_BIND_PASSWORD: SECRET };
+      for (const stored of ["not-a-url", `ldap://reader:${SECRET}@127.0.0.1:${chosen.port}`, `ldap://@127.0.0.1:${chosen.port}`]) {
+        const result = await runCli(["server", "--url", `ldap://127.0.0.1:${chosen.port}`, "--insecure-plaintext"], { ...home.env, ...credential, LDAP_AXI_URL: stored });
+        assert.equal(result.status, 1, result.stdout + result.stderr);
+        assert.match(result.stdout, /^code: CONFIG_INVALID$/m);
+        assert.match(result.stdout, /LDAP_AXI_URL must/);
+        assert.doesNotMatch(result.stdout + result.stderr, new RegExp(SECRET));
+      }
+      for (const url of [`ldap://@127.0.0.1:${chosen.port}`, "ldap:///dc=example,dc=test"]) {
+        const result = await runCli(["server", "--url", url, "--insecure-plaintext", "--anonymous"], home.env);
+        assert.equal(result.status, 2, result.stdout + result.stderr);
+        assert.match(result.stdout, /^code: VALIDATION_ERROR$/m);
+      }
+      assertNoSecretLeft(chosen);
+    });
+  } finally { await chosen.close(); }
+});
+
+test("simple authentication with no configured credential never reads the default password variable", async () => {
+  await withHome(async home => {
+    await home.save({ corp: { url: "ldaps://directory.example.test" } });
+    const result = await runCli(["auth", "status", "--offline", "--profile", "corp", "--auth", "simple"], { ...home.env, LDAP_AXI_BIND_PASSWORD: SECRET });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /^code: AUTH_REQUIRED$/m);
+  });
 });
