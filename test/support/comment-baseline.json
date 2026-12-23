@@ -253,8 +253,6 @@
   "src/setup.ts": [
     "/** Only absolute PATH entries participate, so a session's working directory cannot select the binary. */",
     "// Windows npm shims require a shell. Invoke the actual Node executable instead.",
-    "// A root dotted key also works when other features use dotted notation.",
-    "/** Edit TOML by parsed ranges so comments, quoting and unrelated settings survive. */",
     "// Preserve bytes and mtime on a semantic no-op, including user formatting."
   ],
   "src/skill-hint.ts": [
