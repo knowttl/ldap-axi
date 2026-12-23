@@ -5,7 +5,6 @@ import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { CliError } from "./core.js";
 import { createSkillMarkdown } from "./skill.js";
-import { parseForESLint, getStaticTOMLValue, traverseNodes, type AST } from "toml-eslint-parser";
 
 const SKILL_MARKER = "<!-- Managed by ldap-axi setup. -->\n";
 const HOOK_MARKER = "ldap-axi offline home";
@@ -64,46 +63,6 @@ async function hookCommand(executable: string): Promise<ObjectValue> {
   if (name === "ldap-axi") return { type: "command", command: name, args: ["--session-start"], statusMessage: HOOK_MARKER, timeout: 5 };
   const node = await verifiedName(process.platform === "win32" ? "node.exe" : "node", process.execPath);
   return { type: "command", command: node, args: [cli, "--session-start"], statusMessage: HOOK_MARKER, timeout: 5 };
-}
-
-/** Edit TOML by parsed ranges so comments, quoting and unrelated settings survive. */
-function enableCodexHooks(source: string): string {
-  let ast: AST.TOMLProgram;
-  try { ast = parseForESLint(source, { tomlVersion: "1.0" }).ast; }
-  catch { throw new CliError("CONFIG_INVALID", "Codex config.toml must be valid TOML; setup left it unchanged"); }
-  const config = getStaticTOMLValue(ast);
-  const features = config.features === undefined ? {} : object(config.features, "Codex features");
-  if (features.hooks !== undefined && typeof features.hooks !== "boolean") throw new CliError("CONFIG_INVALID", "Codex features.hooks must be a boolean");
-  if (features.hooks === true) return source;
-  let hook: AST.TOMLKeyValue | undefined;
-  let table: AST.TOMLTable | AST.TOMLInlineTable | undefined;
-  function path(node: AST.TOMLKeyValue): (string | number)[] {
-    const parent = node.parent;
-    const prefix = parent.type === "TOMLTable" ? parent.resolvedKey : parent.type === "TOMLInlineTable" ? parent.parent.type === "TOMLKeyValue" ? path(parent.parent) : [0] : [];
-    return [...prefix, ...getStaticTOMLValue(node.key)];
-  }
-  traverseNodes(ast, {
-    enterNode(node) {
-      if (node.type === "TOMLTable" && JSON.stringify(node.resolvedKey) === '["features"]') table = node;
-      if (node.type !== "TOMLKeyValue") return;
-      const key = JSON.stringify(path(node));
-      if (key === '["features","hooks"]') hook = node;
-      if (key === '["features"]' && node.value.type === "TOMLInlineTable") table = node.value;
-    },
-    leaveNode() {},
-  });
-  if (hook) return source.slice(0, hook.value.range[0]) + "true" + source.slice(hook.value.range[1]);
-  if (table?.type === "TOMLInlineTable") {
-    const offset = table.range[1] - 1;
-    return source.slice(0, offset) + `${table.body.length ? ", " : ""}hooks = true` + source.slice(offset);
-  }
-  if (table) {
-    const offset = source.indexOf("\n", table.key.range[1]);
-    if (offset < 0) return source + "\nhooks = true\n";
-    return source.slice(0, offset + 1) + "hooks = true\n" + source.slice(offset + 1);
-  }
-  // A root dotted key also works when other features use dotted notation.
-  return "features.hooks = true\n" + source;
 }
 
 function codexCommand(hook: ObjectValue): ObjectValue {
@@ -200,11 +159,6 @@ export async function setup(flags: Readonly<Record<string, string | boolean>>, e
       if (before !== undefined && !before.startsWith(PLUGIN_MARKER)) throw new CliError("CONFIG_INVALID", "existing ldap-axi plugin is not managed by setup", ["Move the custom plugin before installing the shipped plugin"]);
       changes.push({ path, before, after: opencodePlugin(command), kind: "hook" });
     } else {
-      if (app === "codex") {
-        const path = join(root, "config.toml");
-        const before = await read(path);
-        changes.push({ path, before, after: enableCodexHooks(before ?? ""), kind: "hook" });
-      }
       const path = join(root, app === "claude" ? "settings.json" : "hooks.json");
       const before = await read(path);
       let settings: ObjectValue;

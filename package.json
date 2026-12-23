@@ -53,8 +53,7 @@
   },
   "dependencies": {
     "@toon-format/toon": "2.3.1",
-    "ldapts": "9.2.0",
-    "toml-eslint-parser": "1.0.3"
+    "ldapts": "9.2.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

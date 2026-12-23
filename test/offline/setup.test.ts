@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
-import { getStaticTOMLValue, parseForESLint } from "toml-eslint-parser";
 import { chmod, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -203,42 +202,16 @@ for (const app of ["codex", "opencode"]) test(`${app} hook setup is isolated, re
   });
 });
 
-for (const content of [
-  "", '# preserved\nmodel = "example"\n',
-  '[features] # retained\nhooks = false # retained\nother = true\n[unrelated]\nhooks = false\n',
-  'features.hooks = false\nfeatures.other = true\n',
-  'features = { hooks = false, other = true }\n',
-  'features = { other = true }\n',
-  '[features]\nother = true\n',
-  '[features.child]\nother = true\n',
-  'other = [{ hooks = false }]\n["features"]\n"hooks" = false\n',
-]) test(`Codex enables hooks without changing unrelated TOML: ${JSON.stringify(content)}`, async () => {
+for (const [name, content] of [["missing", undefined], ["existing", 'model = "example"\n[features]\nhooks = false\n'], ["invalid", "[features"]] as const) test(`Codex hook setup never creates or edits config.toml: ${name}`, async () => {
   await fixture(async (root, _env, invoke) => {
     await mkdir(join(root, "codex"));
     const path = join(root, "codex", "config.toml");
-    await writeFile(path, content);
-    const previous = getStaticTOMLValue(parseForESLint(content).ast);
-    const args = ["setup", "--app", "codex", "--hook"];
-    assert.equal(invoke(args).status, 0);
-    const after = await readFile(path, "utf8");
-    assert.deepEqual(getStaticTOMLValue(parseForESLint(after).ast), { ...previous, features: { ...previous.features as object, hooks: true } });
-    assert.equal(invoke([...args, "--check"]).status, 0);
-    assert.equal(invoke(args).status, 0);
-    assert.equal(await readFile(path, "utf8"), after);
-    if (content.includes("# retained")) assert.ok(after.includes("hooks = true # retained"));
-  });
-});
-
-for (const content of ['[features', 'features = false', '[features]\nhooks = "false"', '[features]\nhooks = false\nhooks = true']) test(`Codex refuses invalid configuration before any writes: ${content}`, async () => {
-  await fixture(async (root, _env, invoke) => {
-    await mkdir(join(root, "codex"));
-    const path = join(root, "codex", "config.toml");
-    await writeFile(path, content);
-    const result = invoke(["setup", "--app", "codex", "--hook", "--skill"]);
-    assert.equal(result.status, 1, String(result.stdout));
-    assert.match(String(result.stdout), /CONFIG_INVALID/);
-    assert.equal(await readFile(path, "utf8"), content);
-    assert.deepEqual(await readdir(join(root, "codex")), ["config.toml"]);
+    if (content !== undefined) await writeFile(path, content);
+    const result = invoke(["setup", "--app", "codex", "--hook"]);
+    assert.equal(result.status, 0, String(result.stdout));
+    await stat(join(root, "codex", "hooks.json"));
+    if (content === undefined) await assert.rejects(stat(path), { code: "ENOENT" });
+    else assert.deepEqual(await readFile(path), Buffer.from(content));
   });
 });
 
