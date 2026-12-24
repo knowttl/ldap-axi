@@ -92,7 +92,7 @@ test("a merged pending version PR plans a draft and blocks subsequent version PR
   assert.deepEqual(await pending.manifest.createPullRequests(), []);
   await pending.manifest.createReleases();
   assert.deepEqual(pending.events, [
-    { tag: `v${candidate.version}`, sha: merged.sha, options: { draft: true, prerelease: undefined, forceTag: true } },
+    { tag: `v${candidate.version}`, sha: merged.sha, options: { draft: true, prerelease: undefined, forceTag: true, makeLatest: undefined } },
     { remove: ["autorelease: pending"], number: merged.number },
     { add: ["autorelease: tagged"], number: merged.number },
   ]);
