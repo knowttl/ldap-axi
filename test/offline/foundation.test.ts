@@ -70,16 +70,18 @@ test("request-shaped validation runs during parse, before any connection", () =>
   const rejected = (argv: string[]) => assert.throws(() => parse(argv), (error: unknown) => error instanceof CliError && error.code === "VALIDATION_ERROR");
   rejected(["entry", "search", "--scope", "garbage"]);
   rejected(["entry", "search", "--filter", "(("]);
-  rejected(["entry", "search", "--attributes", "userPassword"]);
-  rejected(["entry", "search", "--attributes", "userPassword;binary"]);
-  rejected(["entry", "search", "--attributes", "2.5.4.35"]);
-  rejected(["entry", "search", "--attributes", "1.2.840.113556.1.4.90;binary"]);
   rejected(["entry", "search", "--attributes", "*"]);
   rejected(["entry", "search", "--attributes", "+"]);
-  rejected(["user", "show", "alice", "--attributes", "unicodePwd;lang-x"]);
   rejected(["entry", "search", "--max-rows", "abc"]);
   rejected(["entry", "search", "--page-size", "1001"]);
-  rejected(["entry", "show", "cn=x,dc=example,dc=test", "--attributes", "unicodePwd"]);
+});
+test("password attributes are refused after the profile is read and before any directory can open", async () => {
+  for (const argv of [["entry", "search", "--attributes", "userPassword"], ["entry", "search", "--attributes", "userPassword;binary"], ["entry", "search", "--attributes", "2.5.4.35"],
+    ["entry", "search", "--attributes", "1.2.840.113556.1.4.90;binary"], ["user", "show", "alice", "--attributes", "unicodePwd;lang-x"], ["entry", "show", "cn=x,dc=example,dc=test", "--attributes", "unicodePwd"]]) {
+    const result = await run([...argv, "--url", "ldaps://directory.example.test"], { openDirectory: async () => assert.fail("a password attribute must not connect") });
+    assert.equal(result.exitCode, 2, argv.join(" "));
+    assert.match(result.stdout, /VALIDATION_ERROR/);
+  }
 });
 test("an explicit empty entry-search base remains distinct and reaches the request", async () => {
   assert.equal(parse(["entry", "search", "--scope", "base"]).flags.base, undefined);

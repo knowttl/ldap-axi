@@ -8,8 +8,8 @@ import { readPrivateFile } from "./private-file.js";
 import { isAbsoluteLocalPath, resolveSecret, SecretRedactor, secretSource, validateSecretRef, type SecretRef } from "./secrets.js";
 
 export type TlsMaxVersion = "1.2";
-export type Profile = Readonly<{ url?: string; base?: string; pageSize?: number; caFile?: string; startTls?: boolean; tlsMaxVersion?: TlsMaxVersion; flavor?: ServerFlavor; auth?: AuthMode; gssapiService?: string; gssapiProtection?: GssapiProtectionRequirement; bindDn?: string; bindPassword?: SecretRef }>;
-export type SettingsOverrides = Readonly<Omit<Profile, "bindDn" | "bindPassword" | "startTls"> & { startTls?: true; tlsNoVerify?: boolean; profile?: string; config?: string }>;
+export type Profile = Readonly<{ url?: string; base?: string; pageSize?: number; caFile?: string; startTls?: boolean; tlsMaxVersion?: TlsMaxVersion; flavor?: ServerFlavor; auth?: AuthMode; gssapiService?: string; gssapiProtection?: GssapiProtectionRequirement; bindDn?: string; bindPassword?: SecretRef; showSecrets?: boolean }>;
+export type SettingsOverrides = Readonly<Omit<Profile, "bindDn" | "bindPassword" | "startTls" | "showSecrets"> & { startTls?: true; tlsNoVerify?: boolean; profile?: string; config?: string }>;
 type ConfigFile = Readonly<{ version: 1; defaultProfile?: string; profiles: Readonly<Record<string, Profile>> }>;
 export type AuthSettingSource = "cli" | "environment" | "profile" | "config" | "default";
 export type ResolvedSettings = Readonly<{
@@ -19,6 +19,7 @@ export type ResolvedSettings = Readonly<{
   credentials?: Readonly<{ dn: string; password: string }>;
   credentialSource?: "environment" | "credentials-file";
   credentialsPermissions: "checked" | "unchecked (windows)" | "not-used";
+  showSecrets?: boolean; hosted: boolean;
 }>;
 export const MAX_PAGE_SIZE = 1000;
 const PROFILE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
@@ -68,7 +69,8 @@ function invalid(message: string): never { throw new CliError("CONFIG_INVALID", 
 function validateProfile(name: string, value: unknown): asserts value is Profile {
   if (!PROFILE_NAME.test(name)) invalid("invalid profile name; use 1-64 letters, digits, dash or underscore, starting with a letter or digit");
   if (!object(value)) invalid(`profile ${name} must be an object`);
-  for (const key of Object.keys(value)) if (!PROFILE_KEYS.includes(key)) invalid(`profile ${name} has unknown field ${key}`);
+  for (const key of Object.keys(value)) if (!PROFILE_KEYS.includes(key) && key !== "showSecrets") invalid(`profile ${name} has unknown field ${key}`);
+  if (value.showSecrets !== undefined && typeof value.showSecrets !== "boolean") invalid(`profile ${name}.showSecrets must be a boolean`);
   for (const key of ["url", "base", "caFile", "gssapiService", "bindDn"]) if (value[key] !== undefined && (typeof value[key] !== "string" || key !== "base" && !value[key])) invalid(`profile ${name}.${key} must be a non-empty string`);
   if (!value.url) invalid(`profile ${name}.url is required`);
   if (value.caFile !== undefined && !isAbsoluteLocalPath(value.caFile as string)) invalid(`profile ${name}.caFile must be an absolute path`);
@@ -102,6 +104,7 @@ function envBoolean(name: string): boolean | undefined {
   if (!/^(1|true|0|false)$/i.test(value)) invalid(`${name} must be 1, true, 0 or false`);
   return /^(1|true)$/i.test(value);
 }
+function optionalBoolean(name: string): boolean | undefined { return process.env[name] === "" ? undefined : envBoolean(name); }
 function envProfile(flagUrl?: string): Profile | undefined {
   const dn = process.env.LDAP_AXI_BIND_DN; const password = process.env.LDAP_AXI_BIND_PASSWORD;
   if (Boolean(dn) !== Boolean(password)) throw new CliError("CREDENTIAL_INCOMPLETE", `environment is missing LDAP_AXI_BIND_${dn ? "PASSWORD" : "DN"}`);
@@ -120,7 +123,8 @@ function envProfile(flagUrl?: string): Profile | undefined {
     base: process.env.LDAP_AXI_BASE, caFile: process.env.LDAP_AXI_CA_FILE, pageSize: pageSize === undefined ? undefined : validatePageSize(Number(pageSize)),
     startTls: envBoolean("LDAP_AXI_START_TLS"), tlsMaxVersion: process.env.LDAP_AXI_TLS_MAX_VERSION === undefined ? undefined : validateTlsMaxVersion(process.env.LDAP_AXI_TLS_MAX_VERSION),
     flavor: process.env.LDAP_AXI_FLAVOR as ServerFlavor | undefined, gssapiService: process.env.LDAP_AXI_GSSAPI_SERVICE,
-    gssapiProtection: process.env.LDAP_AXI_GSSAPI_PROTECTION === undefined ? undefined : parseProtectionRequirement(process.env.LDAP_AXI_GSSAPI_PROTECTION) };
+    gssapiProtection: process.env.LDAP_AXI_GSSAPI_PROTECTION === undefined ? undefined : parseProtectionRequirement(process.env.LDAP_AXI_GSSAPI_PROTECTION),
+    showSecrets: optionalBoolean("LDAP_AXI_SHOW_SECRETS") };
 }
 function directoryOrigin(value: string): string {
   const url = new URL(value);
@@ -143,8 +147,10 @@ async function rejectLegacyCredentials(): Promise<void> {
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return; throw error; }
   throw new CliError("CONFIG_MOVED", `legacy credentials file at ${file} is no longer read`, ["Move the password to a private UTF-8 file and reference it with bindPassword: {file: absolutePath} in a version 1 profile; remove credentials.env"]);
 }
-export async function resolveSettings(overrides: SettingsOverrides, redactor = new SecretRedactor()): Promise<ResolvedSettings> {
+type Selection = Readonly<{ path: string; name?: string; selected: Profile; fromEnv: boolean }>;
+async function selectProfile(overrides: SettingsOverrides): Promise<Selection> {
   envBoolean("LDAP_AXI_READ_ONLY"); // v1 remains read-only even when false; no write journal is needed.
+  optionalBoolean("LDAP_AXI_SHOW_SECRETS");
   if (overrides.caFile !== undefined) validateCaFile(overrides.caFile);
   const { path, config } = await loadConfig(overrides.config);
   const profiles = config?.profiles ?? {};
@@ -163,7 +169,13 @@ export async function resolveSettings(overrides: SettingsOverrides, redactor = n
   }
   if (!selected && config) throw new CliError(names.length ? "PROFILE_AMBIGUOUS" : "PROFILE_REQUIRED", "select one directory profile", ["Pass --profile <name> or set LDAP_AXI_PROFILE"]);
   if (!config) await rejectLegacyCredentials();
-  selected ??= {};
+  return { path, name, selected: selected ?? {}, fromEnv };
+}
+export async function secretsShown(overrides: SettingsOverrides): Promise<boolean> {
+  try { return (await selectProfile(overrides)).selected.showSecrets === true; } catch { return false; }
+}
+export async function resolveSettings(overrides: SettingsOverrides, redactor = new SecretRedactor()): Promise<ResolvedSettings> {
+  const { path, name, selected, fromEnv } = await selectProfile(overrides);
   const settings = { ...selected, ...Object.fromEntries(Object.entries(overrides).filter(([, value]) => value !== undefined)) };
   const url = settings.url === undefined ? undefined : validateDirectoryUrl(settings.url);
   const auth = parseAuthMode(settings.auth ?? "auto");
@@ -179,6 +191,8 @@ export async function resolveSettings(overrides: SettingsOverrides, redactor = n
     if (Boolean(dn) !== Boolean(password)) throw new CliError("CREDENTIAL_INCOMPLETE", "simple authentication requires both bindDn and bindPassword", [`Supply the complete credential pair; password source: ${secretSource(ref)}`]);
     if (!dn || !password) throw new CliError("AUTH_REQUIRED", "simple authentication requires bindDn and a bindPassword SecretRef");
   }
+  const hosted = optionalBoolean("LDAP_AXI_HOSTED") ?? false;
+  redactor.configure(selected.showSecrets, hosted);
   if (settings.flavor !== undefined && !["ad", "adlds", "ldapv3"].includes(settings.flavor)) invalid("flavor must be ad, adlds, or ldapv3");
   if (settings.gssapiService !== undefined && !settings.gssapiService) invalid("gssapiService must be non-empty");
   return { url, base: settings.base, pageSize: settings.pageSize, caFile: settings.caFile, startTls: settings.startTls ?? false, tlsNoVerify: overrides.tlsNoVerify ?? false,
@@ -186,5 +200,6 @@ export async function resolveSettings(overrides: SettingsOverrides, redactor = n
     profile: name, configPath: path, bindPasswordSource: configured || auth === "simple" ? secretSource(ref) : undefined, credentialsConfigured: configured,
     credentials: dn && password ? { dn, password } : undefined,
     credentialSource: configured ? "file" in ref ? "credentials-file" : "environment" : undefined,
-    credentialsPermissions: auth === "simple" && "file" in ref ? platform() === "win32" ? "unchecked (windows)" : "checked" : "not-used" };
+    credentialsPermissions: auth === "simple" && "file" in ref ? platform() === "win32" ? "unchecked (windows)" : "checked" : "not-used",
+    ...(selected.showSecrets === undefined ? {} : { showSecrets: selected.showSecrets }), hosted };
 }

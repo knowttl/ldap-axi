@@ -71,7 +71,7 @@ export async function listGroups(directory: Directory, options: GroupListOptions
   if (options.sam !== undefined && !ad) throw unsupportedFlavorFlag("sam", options.flavor);
   const schema = groupListSchema(options.flavor);
   const { names, attributes: fieldAttributes } = selectFields(schema, options.fields);
-  if (options.attributes?.length) assertAttributes(options.attributes);
+  if (options.attributes?.length) assertAttributes(options.attributes, options.redactor);
   const attributes = [...new Set([...fieldAttributes, ...(options.attributes ?? [])])];
 
   const clauses = [ad ? "(objectCategory=group)" : "(|(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))"];
@@ -92,7 +92,7 @@ export async function showGroup(directory: Directory, options: GroupShowOptions)
   const ad = isAdFlavor(options.flavor);
   const schema = groupShowSchema(options.flavor);
   const { names, attributes: fieldAttributes } = selectFields(schema, options.fields);
-  if (options.attributes?.length) assertAttributes(options.attributes);
+  if (options.attributes?.length) assertAttributes(options.attributes, options.redactor);
   const attributes = [...new Set([...fieldAttributes, ...(options.attributes ?? [])])];
   const query = groupIdentityQuery(options.identifier, ad);
   const entry = await resolveIdentity(directory, options.identifier, options.base, query, attributes, options.pageSize);

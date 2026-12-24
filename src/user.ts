@@ -122,7 +122,7 @@ export async function listUsers(directory: Directory, options: UserListOptions):
   if (stateFlag && !ad) await requirePasswordPolicySchema(directory, stateFlag, options.base, options.pageSize);
   const schema = userListSchema(options.flavor);
   const { names, attributes: fieldAttributes } = selectFields(schema, options.fields, options.locked ? ["locked"] : []);
-  if (options.attributes?.length) assertAttributes(options.attributes);
+  if (options.attributes?.length) assertAttributes(options.attributes, options.redactor);
   const attributes = [...new Set([...fieldAttributes, ...(options.attributes ?? [])])];
 
   const clauses = [ad ? "(objectCategory=person)" : "(|(objectClass=inetOrgPerson)(objectClass=posixAccount))"];
@@ -157,7 +157,7 @@ export async function showUser(directory: Directory, options: UserShowOptions): 
   const ad = isAdFlavor(options.flavor);
   const schema = userShowSchema(options.flavor);
   const { names, attributes: fieldAttributes } = selectFields(schema, options.fields);
-  if (options.attributes?.length) assertAttributes(options.attributes);
+  if (options.attributes?.length) assertAttributes(options.attributes, options.redactor);
   const attributes = [...new Set([...fieldAttributes, ...(options.attributes ?? [])])];
   const query = userIdentityQuery(options.identifier, ad);
   const entry = await resolveIdentity(directory, options.identifier, options.base, query, attributes, options.pageSize);

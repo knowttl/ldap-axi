@@ -80,7 +80,7 @@ Flags:
   --gssapi-protection  <none|confidentiality> required GSSAPI protection; the URL scheme selects it (default: none over TLS, confidentiality over plain LDAP)
   --filter  <RFC4515> LDAP filter (default: (objectClass=*))
   --scope  <base|one|sub> search scope (default: sub)
-  --attributes  <name,...> requested attributes (default: objectClass,cn); wildcards are forbidden
+  --attributes  <name,...> requested attributes (default: objectClass,cn); wildcards are forbidden; password attributes need showSecrets: true in the profile (LDAP_AXI_SHOW_SECRETS=true for the environment profile), and other secret attributes print as [REDACTED] without it
   --page-size  <1..1000> LDAP page size (default: AD 1000, LDAPv3 500; config overrides)
   --max-rows  <n> maximum output rows (default: one page)
   --all  read all pages; requires --max-rows (default: false)
@@ -99,6 +99,7 @@ Examples:
 ```text
 entry show <dn> [--attributes a,b]
 Defaults to objectClass,cn; attribute wildcards are forbidden.
+Password attributes need showSecrets: true in the profile (LDAP_AXI_SHOW_SECRETS=true for the environment profile), and other secret attributes print as [REDACTED] without it.
 Authentication defaults to auto and attempts one ambient GSSAPI context; failures are terminal and never select a password.
 Use --auth simple to preserve a configured bind identity.
 The URL scheme selects the GSSAPI transport: verified TLS binds with no SASL security layer, plain ldap:// with a mandatory confidentiality layer.

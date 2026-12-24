@@ -11,6 +11,7 @@ Read Active Directory and LDAPv3 directories from the shell
 Raw LDAP reads require filters, paging, binary decoding, and directory-specific membership rules before an agent can answer a simple account question.
 ldap-axi gives agents and the humans running them typed reads, bounded [TOON](https://toonformat.dev) output, and next-step hints through a shell executable.
 Verified TLS and a strictly read-only directory boundary keep reads predictable without granting directory write capabilities.
+Secret attributes such as LAPS passwords print as `[REDACTED]` unless the profile sets `showSecrets: true`, and hosted runs set `LDAP_AXI_HOSTED=1` to keep the former output.
 
 ## Quickstart
 
@@ -90,9 +91,13 @@ Run `ldap-axi <command> --help` without connecting.
 
 ## Safety
 
-**v1 is strictly read-only by default and always.**
+**v1 has no write commands yet, so it only reads.**
 It implements no directory add, modify, rename, move, delete, password change, or write-capable extended operation.
-There is no `--confirm` or environment gate that unlocks directory writes; `LDAP_AXI_READ_ONLY=false` cannot enable them.
+This is a missing feature, not a fixed rule: there is nothing for `--confirm` or `LDAP_AXI_READ_ONLY=false` to unlock until write commands exist.
+Secret attributes such as `userPassword`, LAPS passwords, `msDS-ManagedPassword`, BitLocker recovery keys, `supplementalCredentials`, trust and password history attributes, `userPKCS12`, `krbPrincipalKey`, the Samba hashes, the initial trust secrets, credential roaming and DPAPI keys and `msSFU30Password` are hidden, by name or OID and with any option, as `[REDACTED]` with one `secrets` notice unless the profile sets `showSecrets: true` (`LDAP_AXI_SHOW_SECRETS=true` for the environment profile).
+With it on, `userPassword` and `unicodePwd` may be named in `--attributes` and the directory's access rules decide what is returned.
+Without it, a `--filter` that compares a secret attribute with a value is refused, and a presence test such as `(ms-Mcs-AdmPwd=*)` stays allowed.
+The bind password stays hidden in every form, including base64, base64url, percent-escaped and LDAP filter and DN escaped text.
 `setup` writes only explicitly selected local agent integrations.
 Each connected invocation makes one authentication exchange with no retry or password fallback; failed AD binds can increment lockout counters.
 TLS verification stays enabled by default; anonymous access requires `--anonymous`.
@@ -130,7 +135,9 @@ See [configuration](docs/configuration.md) for flags, profile keys, precedence, 
 | `LDAP_AXI_GSSAPI_PROTECTION` | Scheme-required layer assertion; profile or scheme selection |
 | `LDAP_AXI_BIND_DN`, `LDAP_AXI_BIND_PASSWORD` | Simple-bind identity and secret; no default identity. The secret is sent only to `LDAP_AXI_URL` |
 | `LDAP_AXI_CREDENTIALS_FILE` | Legacy detection path; config directory's `credentials.env`, rejected if found without config |
-| `LDAP_AXI_READ_ONLY` | Boolean compatibility setting; always read-only |
+| `LDAP_AXI_READ_ONLY` | Boolean compatibility setting; v1 has no writes for it to refuse |
+| `LDAP_AXI_SHOW_SECRETS` | Boolean `showSecrets` for the environment profile; absent or empty hides secret attributes |
+| `LDAP_AXI_HOSTED` | `1` marks a hosted run, empty counts as unset; without `showSecrets` it shows what earlier releases showed |
 | `LDAP_AXI_GSSAPI_TRACE` | Redacted timing diagnostics on stderr when `1`; disabled otherwise |
 | `NODE_EXTRA_CA_CERTS` | Node additional CA file; unset |
 | `APPDATA`, `XDG_CONFIG_HOME` | Platform configuration roots; paths above |

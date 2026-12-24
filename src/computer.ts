@@ -46,7 +46,7 @@ export async function listComputers(directory: Directory, options: ComputerListO
   const ad = isAdFlavor(options.flavor);
   if (options.sam !== undefined && !ad) throw unsupportedFlavorFlag("sam", options.flavor);
   const { names, attributes: fieldAttributes } = selectFields(computerListSchema(options.flavor), options.fields);
-  if (options.attributes?.length) assertAttributes(options.attributes);
+  if (options.attributes?.length) assertAttributes(options.attributes, options.redactor);
   const attributes = [...new Set([...fieldAttributes, ...(options.attributes ?? [])])];
   const clauses = [computerShape(ad)];
   if (options.name) clauses.push(`(cn=${wildcardValue(options.name)})`);
@@ -65,7 +65,7 @@ export type ComputerShowOptions = Readonly<{ base: string; flavor: ServerFlavor;
 export async function showComputer(directory: Directory, options: ComputerShowOptions): Promise<{ data: Record<string, unknown>; help: string[] }> {
   const ad = isAdFlavor(options.flavor);
   const { names, attributes: fieldAttributes } = selectFields(computerShowSchema(options.flavor), options.fields);
-  if (options.attributes?.length) assertAttributes(options.attributes);
+  if (options.attributes?.length) assertAttributes(options.attributes, options.redactor);
   const attributes = [...new Set([...fieldAttributes, ...(options.attributes ?? [])])];
   const escaped = filterValue(options.identifier);
   const shapeFilter = computerShape(ad);

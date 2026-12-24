@@ -1,4 +1,4 @@
-import { Client, FilterParser, SearchEntry } from "ldapts";
+import { AndFilter, Client, ExtensibleFilter, type Filter, FilterParser, NotFilter, OrFilter, PresenceFilter, SearchEntry } from "ldapts";
 import { createHash, X509Certificate } from "node:crypto";
 import { Duplex } from "node:stream";
 import * as net from "node:net";
@@ -129,6 +129,17 @@ class LdapDirectory implements Directory {
   async close(): Promise<void> { requireOperation("unbind"); await this.#client.unbind(); }
 }
 
+export function comparedAttributes(filter: string): string[] {
+  const found: string[] = [];
+  const visit = (node: Filter): void => {
+    if (node instanceof AndFilter || node instanceof OrFilter) node.filters.forEach(visit);
+    else if (node instanceof NotFilter) visit(node.filter);
+    else if (node instanceof ExtensibleFilter) found.push(node.matchType ?? "");
+    else if (!(node instanceof PresenceFilter)) found.push((node as Filter & { attribute: string }).attribute);
+  };
+  visit(FilterParser.parseString(filter));
+  return found;
+}
 export function validateFilter(filter: string): void {
   try { FilterParser.parseString(filter); } catch { throw new CliError("VALIDATION_ERROR", "--filter is not a valid LDAP filter", ["Run `ldap-axi entry search --help` for filter syntax"]); }
 }

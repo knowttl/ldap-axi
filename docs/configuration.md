@@ -113,6 +113,7 @@ The [README environment table](../README.md#configuration) lists runtime variabl
 | `--page-size` | `pageSize` | 1..1000; AD/AD LDS default 1000, otherwise 500 |
 | None | `flavor` | `ad`, `adlds`, `ldapv3`; otherwise detection |
 | No credential flags | `bindDn`, `bindPassword` | Identity and SecretRef for simple authentication |
+| None | `showSecrets` | Request and show secret attributes the directory lets this identity read; `LDAP_AXI_SHOW_SECRETS` for the environment profile. Absent or false hides them |
 
 Boolean environment settings accept `1`, `true`, `0`, or `false`, case-insensitively.
 For list budgets, fields, raw attributes, and per-command flags, see the [generated command reference](commands.md).
@@ -134,7 +135,10 @@ Follow the [Linux Kerberos](kerberos.md) or [Windows](windows.md) runbook for na
 
 `LDAP_AXI_CREDENTIALS_FILE` selects the legacy `credentials.env` detection path, defaulting to the platform config directory.
 When no config is present, an existing legacy file produces `CONFIG_MOVED`; its credentials are never loaded.
-`LDAP_AXI_READ_ONLY` is validated as a boolean but cannot change v1's read-only behavior.
+`LDAP_AXI_READ_ONLY` is validated as a boolean. v1 has no write commands yet, so it changes nothing.
+`LDAP_AXI_HOSTED=1` marks a hosted run, where a profile without `showSecrets` prints exactly what earlier releases printed.
+The one exception: attribute names that only differ by spaces, options or a repeated `OID.` prefix from a wildcard or a password attribute, such as `" *"`, `"*;binary"`, `"+;binary"`, `"userPassword "`, `" userPassword"` and `"OID.2.5.4.35"`, are now refused in hosted runs too.
+`LDAP_AXI_SHOW_SECRETS` is checked in every run, also with a file profile. Values other than `1`, `true`, `0` or `false` are `CONFIG_INVALID`, and an empty value counts as unset.
 Environment SecretRefs may name any variable, so secrets are not limited to `LDAP_AXI_BIND_PASSWORD`.
 
 | Install variable | Behavior | Default |

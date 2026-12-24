@@ -243,9 +243,7 @@
     "// a field the current flavor cannot answer is a VALIDATION_ERROR, never a silently blank column."
   ],
   "src/secrets.ts": [
-    "// The first capture, when present, is a public label retained outside the protected value.",
-    "/** One invocation owns the registry; resolved credentials never leak through output or errors. */",
-    "// All matchers see the original input, so neither can destroy the other's evidence."
+    "/** One invocation owns the registry; resolved credentials never leak through output or errors. */"
   ],
   "src/server.ts": [
     "/** Report advertised facts only; policy names do not establish effective limit values. */"
