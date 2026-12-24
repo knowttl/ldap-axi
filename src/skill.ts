@@ -65,7 +65,9 @@ Alternatively use \`--all --max-rows N\` on lists or entry search; \`--all\` req
 Without \`--all\`, \`--max-rows\` alone does not request later list/search pages.
 \`--page-size\` sets LDAP page size (1..1000; defaults AD 1000, LDAPv3 500 unless configured), not total output.
 Typed reads use \`--fields\`; raw entry reads use \`--attributes\` (default objectClass,cn), not \`--fields\` or \`--limit\`.
-Attribute wildcards and password attributes are forbidden.
+Attribute wildcards are forbidden.
+Without \`showSecrets: true\` in the profile (\`LDAP_AXI_SHOW_SECRETS=true\` for the environment profile), password attributes and filters that compare a secret attribute with a value are refused, and other secret attributes print as \`[REDACTED]\`.
+Hosted runs set \`LDAP_AXI_HOSTED=1\`, and without the setting they print what earlier releases printed.
 Use \`--base DN\`, list/search \`--scope base|one|sub\`, and narrow \`--filter\` values to constrain searches.
 Filters use RFC 4515 syntax; escape literal metacharacters rather than interpolating untrusted values.
 TOON data and structured errors appear on stdout.

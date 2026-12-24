@@ -191,7 +191,7 @@ vacuous mode test.
 - A stored password is bound to the origin stored beside it: `resolveSettings` refuses a different scheme, host or port, a different `--ca-file`, and `--tls-no-verify` with `CREDENTIAL_ORIGIN_MISMATCH` before the secret is read.
   An environment password needs `LDAP_AXI_URL`, and `--url` alone never supplies its endpoint (§11.1).
 - Anonymous bind is explicit via `--anonymous`, never a silent fallback when a credential fails to resolve.
-- `userPassword` and `unicodePwd` are on a never-request denylist; naming one in `--attributes` is refused.
+- `userPassword` and `unicodePwd` are refused in `--attributes` unless `showSecrets` is on. The check runs while the command line is parsed, as in earlier releases. Only when it fires is the profile selected, without reading any secret, and only a selected profile with `showSecrets: true` lets the request go on to the configuration, origin and secret checks. Other secret attributes print as `[REDACTED]` with a notice while it is off.
 - No credential, password, DN from a real directory, SID, GUID, or captured directory content belongs in this
   repository, including fixtures.
   See `docs/design/v1.md` §11 and §18.3.

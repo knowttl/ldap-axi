@@ -131,9 +131,12 @@ test("--scope, --filter, and --fields validate before command execution", () => 
   rejects(["user", "list", "--fields", "typo"], error => /unknown field/.test(error.message));
   assert.equal(parse(["user", "list", "--fields", "object_sid"]).flags.fields, "object_sid");
 });
-test("a denylisted attribute in --attributes is rejected for the new commands too", () => {
-  rejects(["user", "show", "jdoe", "--attributes", "unicodePwd"]);
-  rejects(["group", "show", "CN=x,DC=y", "--attributes", "userPassword"]);
+test("a denylisted attribute in --attributes is rejected for the new commands too", async () => {
+  for (const argv of [["user", "show", "jdoe", "--attributes", "unicodePwd"], ["group", "show", "CN=x,DC=y", "--attributes", "userPassword"]]) {
+    const result = await run([...argv, "--url", "ldaps://directory.example.test"], { openDirectory: async () => assert.fail("a password attribute must not connect") });
+    assert.equal(result.exitCode, 2);
+    assert.match(result.stdout, /VALIDATION_ERROR/);
+  }
 });
 test("TLS maximum version accepts only the explicit TLS 1.2 cap before connection", () => {
   assert.equal(parse(["entry", "search", "--tls-max-version", "1.2"]).flags["tls-max-version"], "1.2");

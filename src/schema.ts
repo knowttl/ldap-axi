@@ -216,3 +216,9 @@ export function groupMembersSchema(flavor: ServerFlavor): CommandSchema {
     requiredAttributes: ad ? ["objectClass", "member"] : ["objectClass", "member", "uniqueMember", "memberUid"],
   };
 }
+
+export const COMMAND_EFFECTS: Readonly<Record<string, "read" | "local-write">> = Object.freeze({
+  home: "read", server: "read", "entry search": "read", "entry show": "read", "user list": "read", "user show": "read", "user groups": "read",
+  "group list": "read", "group show": "read", "group members": "read", "computer list": "read", "computer show": "read",
+  "auth status": "read", "profile list": "read", "config path": "read", setup: "local-write",
+});
