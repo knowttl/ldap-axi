@@ -92,7 +92,7 @@ test("a merged pending version PR plans a draft and blocks subsequent version PR
   assert.deepEqual(await pending.manifest.createPullRequests(), []);
   await pending.manifest.createReleases();
   assert.deepEqual(pending.events, [
-    { tag: `v${candidate.version}`, sha: merged.sha, options: { draft: true, prerelease: undefined, forceTag: true } },
+    { tag: `v${candidate.version}`, sha: merged.sha, options: { draft: true, prerelease: undefined, forceTag: true, makeLatest: undefined } },
     { remove: ["autorelease: pending"], number: merged.number },
     { add: ["autorelease: tagged"], number: merged.number },
   ]);
@@ -104,7 +104,7 @@ test("release creation explicitly invokes the native workflow with its exact tag
   const job = workflow.jobs["release-pr"];
   assert.deepEqual(job.permissions, { contents: "write", issues: "write", "pull-requests": "write" });
   assert.equal(job.steps.length, 1);
-  assert.equal(job.steps[0].uses, "googleapis/release-please-action@v4");
+  assert.equal(job.steps[0].uses, "googleapis/release-please-action@v5");
   assert.deepEqual(job.steps[0].with, {
     "config-file": "release-please-config.json",
     "manifest-file": ".release-please-manifest.json",
