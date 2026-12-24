@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.0](https://github.com/knowttl/ldap-axi/compare/v0.3.4...v1.0.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* outside hosted runs, values of LAPS passwords, msDS-ManagedPassword, the BitLocker recovery attributes, msTPM-OwnerInformation, unixUserPassword, supplementalCredentials, trustAuthIncoming, trustAuthOutgoing, initialAuthIncoming, initialAuthOutgoing, lmPwdHistory, ntPwdHistory, dBCSPwd, currentValue, priorValue, userPKCS12, krbPrincipalKey, sambaNTPassword, sambaLMPassword, msPKI-CredentialRoamingTokens, msPKIDPAPIMasterKeys, msPKIAccountCredentials and msSFU30Password now print as [REDACTED], and a --filter that compares one of these or a password attribute with a value is refused, unless the profile sets showSecrets: true, or LDAP_AXI_SHOW_SECRETS=true for the environment profile. Set showSecrets: true to see them again. An invalid LDAP_AXI_SHOW_SECRETS is now CONFIG_INVALID also with a file profile. Hosted callers set LDAP_AXI_HOSTED=1 to keep the former output exactly, with one exception: attribute names that differ from a wildcard or a password attribute only by spaces, options or an OID. prefix, such as " *", "*;binary", "+;binary", "userPassword ", " userPassword" and "OID.2.5.4.35", are now refused in hosted runs too. LDAP_AXI_READ_ONLY refuses nothing, because there are no write commands.
+
+### Features
+
+* add one switch for secret attributes and label every command ([#85](https://github.com/knowttl/ldap-axi/issues/85)) ([e94c3d5](https://github.com/knowttl/ldap-axi/commit/e94c3d5b96ed17bc8f0171a0b14bf1af876cd981))
+
+
+### Bug Fixes
+
+* leave Codex config.toml untouched when installing hooks ([#83](https://github.com/knowttl/ldap-axi/issues/83)) ([29f029c](https://github.com/knowttl/ldap-axi/commit/29f029c0e65985240886dfaaa8e942f4313a6834))
+* send a stored password only to the origin stored beside it ([#82](https://github.com/knowttl/ldap-axi/issues/82)) ([9d23f7a](https://github.com/knowttl/ldap-axi/commit/9d23f7a22d017004ea4ea7084c73dc4513029f9e))
+
 ## [0.3.4](https://github.com/knowttl/ldap-axi/compare/v0.3.3...v0.3.4) (2026-11-08)
 
 
