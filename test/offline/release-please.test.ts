@@ -104,7 +104,7 @@ test("release creation explicitly invokes the native workflow with its exact tag
   const job = workflow.jobs["release-pr"];
   assert.deepEqual(job.permissions, { contents: "write", issues: "write", "pull-requests": "write" });
   assert.equal(job.steps.length, 1);
-  assert.equal(job.steps[0].uses, "googleapis/release-please-action@v4");
+  assert.equal(job.steps[0].uses, "googleapis/release-please-action@v5");
   assert.deepEqual(job.steps[0].with, {
     "config-file": "release-please-config.json",
     "manifest-file": ".release-please-manifest.json",
